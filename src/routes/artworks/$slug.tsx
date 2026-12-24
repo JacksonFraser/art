@@ -9,14 +9,16 @@ import { ToScale } from '#/components/ToScale'
 import { formatSize, pageTitle } from '#/lib/gallery'
 import { api } from '#convex/_generated/api'
 
+const buyingIsOpen = convexQuery(api.orders.buyingIsOpen, {})
 const artworkCalled = (slug: string) =>
   convexQuery(api.artworks.bySlug, { slug })
 
 export const Route = createFileRoute('/artworks/$slug')({
   loader: async ({ context, params }) => {
-    const page = await context.queryClient.ensureQueryData(
-      artworkCalled(params.slug),
-    )
+    const [page] = await Promise.all([
+      context.queryClient.ensureQueryData(artworkCalled(params.slug)),
+      context.queryClient.ensureQueryData(buyingIsOpen),
+    ])
     if (!page) throw notFound()
     return page
   },
@@ -39,6 +41,7 @@ export const Route = createFileRoute('/artworks/$slug')({
 function ArtworkPage() {
   const { slug } = Route.useParams()
   const { data } = useSuspenseQuery(artworkCalled(slug))
+  const { data: canBuy } = useSuspenseQuery(buyingIsOpen)
   // It can be taken down while someone is looking at it.
   if (!data) return <NotFound />
 
@@ -76,9 +79,18 @@ function ArtworkPage() {
             <p className="text-2xl">
               <SaleStatus artwork={artwork} />
             </p>
-            {artwork.availability === 'available' && (
-              <p className="mt-1 text-grey">Online checkout isn’t open yet.</p>
-            )}
+            {artwork.availability === 'available' &&
+              (canBuy ? (
+                <Link
+                  to="/buy/$slug"
+                  params={{ slug: artwork.slug }}
+                  className="button mt-5 inline-block"
+                >
+                  Buy
+                </Link>
+              ) : (
+                <p className="mt-1 text-grey">Buying online isn’t open yet.</p>
+              ))}
           </div>
         </div>
         <ToScale artwork={artwork} />

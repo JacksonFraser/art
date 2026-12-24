@@ -6,9 +6,13 @@ import {
   Scripts,
   createRootRouteWithContext,
 } from '@tanstack/react-router'
+import type { ConvexReactClient } from 'convex/react'
 import styles from '../styles.css?url'
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+export const Route = createRootRouteWithContext<{
+  queryClient: QueryClient
+  convex: ConvexReactClient
+}>()({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -41,19 +45,25 @@ function Root() {
           <Link to="/" className="py-2 text-xl font-medium tracking-tight">
             Art
           </Link>
-          <nav aria-label="Main" className="flex gap-7">
+          <nav aria-label="Main" className="flex gap-5 sm:gap-7">
             <Link to="/artworks" className={navLink}>
               Artworks
             </Link>
             <Link to="/artists" className={navLink}>
               Artists
             </Link>
+            <Link to="/studio" className={navLink}>
+              Studio
+            </Link>
           </nav>
         </header>
         <Outlet />
         <footer className="page mt-28 sm:mt-40">
-          <p className="border-t border-hairline py-8 text-sm text-grey">
-            Every work here is one of a kind. A dot means it has sold.
+          <p className="flex flex-wrap justify-between gap-x-8 gap-y-2 border-t border-hairline py-8 text-sm text-grey">
+            <span>Every work here is one of a kind. A dot means it has sold.</span>
+            <Link to="/studio" className="text-link">
+              Sell your work here
+            </Link>
           </p>
         </footer>
         <Scripts />

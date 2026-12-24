@@ -5,6 +5,7 @@ export type Artwork = FunctionReturnType<
   typeof api.artworks.list
 >['artworks'][number]
 export type Medium = Artwork['medium']
+export type Availability = Artwork['availability']
 
 export const mediums: Record<Medium, string> = {
   painting: 'Paintings',
@@ -23,6 +24,13 @@ const dollars = new Intl.NumberFormat('en-AU', {
 })
 
 export const formatPrice = (cents: number) => dollars.format(cents / 100)
+
+export const onSale: Record<Availability, string> = {
+  notForSale: 'Not for sale',
+  available: 'For sale',
+  reserved: 'Being bought',
+  sold: 'Sold',
+}
 
 export const formatSize = ({ widthCm, heightCm }: Artwork) =>
   `${widthCm} × ${heightCm} cm`

@@ -5,7 +5,7 @@ import { medium } from './schema'
 
 const MAX_PAGE = 200
 
-/** Published artworks, newest first. */
+/** Artworks on show, newest first. */
 export const list = query({
   args: {
     medium: v.optional(medium),
@@ -22,19 +22,19 @@ export const list = query({
       medium && availableOnly
         ? table.withIndex('by_medium_and_availability', (q) =>
             q
-              .eq('published', true)
+              .eq('onShow', true)
               .eq('medium', medium)
               .eq('availability', 'available'),
           )
         : medium
           ? table.withIndex('by_medium', (q) =>
-              q.eq('published', true).eq('medium', medium),
+              q.eq('onShow', true).eq('medium', medium),
             )
           : availableOnly
             ? table.withIndex('by_availability', (q) =>
-                q.eq('published', true).eq('availability', 'available'),
+                q.eq('onShow', true).eq('availability', 'available'),
               )
-            : table.withIndex('by_published', (q) => q.eq('published', true))
+            : table.withIndex('by_on_show', (q) => q.eq('onShow', true))
 
     // One extra row says whether there is another page.
     const rows = await matching.order('desc').take(limit + 1)
@@ -61,15 +61,15 @@ export const bySlug = query({
       .query('artworks')
       .withIndex('by_slug', (q) => q.eq('slug', slug))
       .unique()
-    if (!artwork?.published) return null
+    if (!artwork?.onShow) return null
 
     const card = await toCard(ctx, artwork)
     if (!card) return null
 
     const others = await ctx.db
       .query('artworks')
-      .withIndex('by_artist', (q) =>
-        q.eq('artistId', artwork.artistId).eq('published', true),
+      .withIndex('by_artist_on_show', (q) =>
+        q.eq('artistId', artwork.artistId).eq('onShow', true),
       )
       .order('desc')
       .take(5)

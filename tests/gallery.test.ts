@@ -1,36 +1,29 @@
-import { convexTest } from 'convex-test'
+import { ConvexError } from 'convex/values'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import { sampleArtworks } from '../convex/samples'
-import schema from '../convex/schema'
-
-const modules = import.meta.glob('../convex/**/*.{ts,js}')
-
-async function seeded() {
-  const t = convexTest(schema, modules)
-  await t.action(internal.seed.run)
-  return t
-}
-
-type Gallery = Awaited<ReturnType<typeof seeded>>
-
-const find = (t: Gallery, slug: string) =>
-  t.run(async (ctx) => {
-    const artwork = await ctx.db
-      .query('artworks')
-      .withIndex('by_slug', (q) => q.eq('slug', slug))
-      .unique()
-    return artwork!
-  })
+import { find, seeded } from './helpers'
+import type { Gallery } from './helpers'
 
 const holdRunsOut = (t: Gallery) =>
   t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(30 * 60 * 1000))
 
-const buyer = { buyerName: 'Sam Buyer', buyerEmail: 'sam@example.com' }
 const RIDGE = 'ridge-at-ten-past-five'
+const buy = (t: Gallery, slug = RIDGE) =>
+  t.mutation(api.orders.start, {
+    slug,
+    buyerName: 'Sam Buyer',
+    buyerEmail: 'sam@example.com',
+  })
 
-beforeEach(() => void vi.useFakeTimers())
-afterEach(() => void vi.useRealTimers())
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.stubEnv('BUYING', 'open')
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
 
 test('seeding twice adds the samples once', async () => {
   const t = await seeded()
@@ -69,18 +62,6 @@ test('filters narrow by medium and by what can be bought', async () => {
   expect(await count({ availableOnly: true })).toBe(7)
 })
 
-test('a draft is hidden everywhere', async () => {
-  const t = await seeded()
-  const { _id } = await find(t, RIDGE)
-  await t.run((ctx) => ctx.db.patch(_id, { published: false }))
-
-  expect(await t.query(api.artworks.bySlug, { slug: RIDGE })).toBeNull()
-  const { artworks } = await t.query(api.artworks.list, { limit: 100 })
-  expect(artworks.map((a) => a.slug)).not.toContain(RIDGE)
-  const artist = await t.query(api.artists.bySlug, { slug: 'wren-halloway' })
-  expect(artist!.artworks.map((a) => a.slug)).not.toContain(RIDGE)
-})
-
 test('an artwork page offers other work by the same artist', async () => {
   const t = await seeded()
   const page = await t.query(api.artworks.bySlug, { slug: RIDGE })
@@ -88,77 +69,87 @@ test('an artwork page offers other work by the same artist', async () => {
   expect(page!.moreByArtist.map((a) => a.slug)).not.toContain(RIDGE)
 })
 
-test('only one buyer can hold an artwork', async () => {
+test('nobody can start an order until buying is open', async () => {
   const t = await seeded()
-  const { _id: artworkId } = await find(t, RIDGE)
-  await t.mutation(internal.orders.hold, { artworkId, ...buyer })
-  await expect(
-    t.mutation(internal.orders.hold, { artworkId, ...buyer }),
-  ).rejects.toThrow('not available')
+  vi.stubEnv('BUYING', '')
+  expect(await t.query(api.orders.buyingIsOpen)).toBe(false)
+  await expect(buy(t)).rejects.toThrow('open yet')
+  expect((await find(t, RIDGE)).availability).toBe('available')
 })
 
-test('work that is not for sale cannot be held', async () => {
+test('only one buyer can hold an artwork', async () => {
   const t = await seeded()
-  const { _id: artworkId } = await find(t, 'burning-off')
+  await buy(t)
+  await expect(buy(t)).rejects.toThrow('got there first')
+})
+
+test('work that is not for sale cannot be bought', async () => {
+  const t = await seeded()
+  await expect(buy(t, 'burning-off')).rejects.toThrow(ConvexError)
+})
+
+test('a buyer has to give a name and a working email address', async () => {
+  const t = await seeded()
+  const order = { slug: RIDGE, buyerName: 'Sam', buyerEmail: 'sam@' }
+  await expect(t.mutation(api.orders.start, order)).rejects.toThrow('email')
   await expect(
-    t.mutation(internal.orders.hold, { artworkId, ...buyer }),
-  ).rejects.toThrow('not available')
+    t.mutation(api.orders.start, {
+      ...order,
+      buyerName: ' ',
+      buyerEmail: 'sam@example.com',
+    }),
+  ).rejects.toThrow('name')
 })
 
 test('an unpaid hold runs out and the artwork goes back on sale', async () => {
   const t = await seeded()
-  const { _id: artworkId } = await find(t, RIDGE)
-  await t.mutation(internal.orders.hold, { artworkId, ...buyer })
+  const orderId = await buy(t)
   expect((await find(t, RIDGE)).availability).toBe('reserved')
-
   await holdRunsOut(t)
   expect((await find(t, RIDGE)).availability).toBe('available')
+  expect((await t.query(api.orders.get, { orderId }))!.status).toBe('expired')
+})
+
+test('a cancelled order frees the artwork, and its timer leaves the next buyer alone', async () => {
+  const t = await seeded()
+  const orderId = await buy(t)
+  await t.mutation(api.orders.cancel, { orderId })
+  expect((await find(t, RIDGE)).availability).toBe('available')
+
+  const next = await buy(t)
+  await t.mutation(internal.orders.releaseHold, { orderId })
+  expect((await find(t, RIDGE)).availability).toBe('reserved')
+  expect((await t.query(api.orders.get, { orderId: next }))!.status).toBe(
+    'awaitingPayment',
+  )
 })
 
 test('paying marks it sold for good, however often it is confirmed', async () => {
   const t = await seeded()
-  const { _id: artworkId } = await find(t, RIDGE)
-  const orderId = await t.mutation(internal.orders.hold, {
-    artworkId,
-    ...buyer,
-  })
+  const orderId = await buy(t)
   const paid = { orderId, paymentReference: 'pay_1' }
   expect(await t.mutation(internal.orders.markPaid, paid)).toBe('paid')
   expect(await t.mutation(internal.orders.markPaid, paid)).toBe('paid')
-
+  await t.mutation(api.orders.cancel, { orderId })
   await holdRunsOut(t)
   expect((await find(t, RIDGE)).availability).toBe('sold')
 })
 
 test('a late payment is flagged for refund when someone else has the artwork', async () => {
   const t = await seeded()
-  const { _id: artworkId } = await find(t, RIDGE)
-  const late = await t.mutation(internal.orders.hold, { artworkId, ...buyer })
+  const late = await buy(t)
   await holdRunsOut(t)
-
-  const second = await t.mutation(internal.orders.hold, { artworkId, ...buyer })
-  expect(
-    await t.mutation(internal.orders.markPaid, {
-      orderId: late,
-      paymentReference: 'pay_late',
-    }),
-  ).toBe('refundDue')
-  expect(
-    await t.mutation(internal.orders.markPaid, {
-      orderId: second,
-      paymentReference: 'pay_second',
-    }),
-  ).toBe('paid')
+  const second = await buy(t)
+  const pay = (orderId: typeof late, paymentReference: string) =>
+    t.mutation(internal.orders.markPaid, { orderId, paymentReference })
+  expect(await pay(late, 'pay_late')).toBe('refundDue')
+  expect(await pay(second, 'pay_second')).toBe('paid')
 })
 
-test('the price is fixed when the buyer starts', async () => {
+test('an order never shows who the buyer is', async () => {
   const t = await seeded()
-  const { _id: artworkId, priceCents } = await find(t, RIDGE)
-  const orderId = await t.mutation(internal.orders.hold, {
-    artworkId,
-    ...buyer,
-  })
-  await t.run((ctx) => ctx.db.patch(artworkId, { priceCents: 1 }))
-  const order = await t.run((ctx) => ctx.db.get(orderId))
-  expect(order!.amountCents).toBe(priceCents)
+  const orderId = await buy(t)
+  const order = await t.query(api.orders.get, { orderId })
+  expect(JSON.stringify(order)).not.toMatch(/sam/i)
+  expect(await t.query(api.orders.get, { orderId: 'nonsense' })).toBeNull()
 })

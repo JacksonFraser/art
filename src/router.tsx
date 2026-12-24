@@ -2,6 +2,7 @@ import { ConvexQueryClient } from '@convex-dev/react-query'
 import { QueryClient } from '@tanstack/react-query'
 import { createRouter } from '@tanstack/react-router'
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query'
+import { ConvexProvider } from 'convex/react'
 import { LoadError } from './components/LoadError'
 import { NotFound } from './components/NotFound'
 import { routeTree } from './routeTree.gen'
@@ -25,7 +26,10 @@ export function getRouter() {
 
   const router = createRouter({
     routeTree,
-    context: { queryClient },
+    context: { queryClient, convex: convex.convexClient },
+    Wrap: ({ children }) => (
+      <ConvexProvider client={convex.convexClient}>{children}</ConvexProvider>
+    ),
     defaultPreload: 'intent',
     defaultErrorComponent: LoadError,
     defaultNotFoundComponent: NotFound,

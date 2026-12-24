@@ -29,19 +29,33 @@ export const orderStatus = v.union(
   v.literal('paid'),
   /** The buyer didn't pay in time and the artwork went back on sale. */
   v.literal('expired'),
-  /** Money arrived after the hold ran out and someone else has the artwork. */
+  v.literal('cancelled'),
+  /** Money arrived too late and the artwork isn't for sale any more. */
   v.literal('refundDue'),
 )
 
 export default defineSchema({
+  /** One row for each Google account that has signed in. */
+  users: defineTable({
+    /** Only kept when Google says the address is verified. */
+    email: v.optional(v.string()),
+  }),
+
   artists: defineTable({
+    /** Unset for the invented sample artists, who can't sign in. */
+    userId: v.optional(v.id('users')),
     name: v.string(),
     slug: v.string(),
     location: v.optional(v.string()),
     bio: v.string(),
+    /** Set by the gallery. Takes the artist and all their work off show. */
+    hidden: v.boolean(),
+    /** Worked out by `syncVisibility`: not hidden, with something to show. */
+    onShow: v.boolean(),
   })
+    .index('by_user', ['userId'])
     .index('by_slug', ['slug'])
-    .index('by_name', ['name']),
+    .index('by_on_show', ['onShow', 'name']),
 
   artworks: defineTable({
     artistId: v.id('artists'),
@@ -60,23 +74,29 @@ export default defineSchema({
       height: v.number(),
       alt: v.string(),
     }),
-    /** Drafts stay false and never leave the backend. */
+    /** The artist's own choice. Drafts stay false. */
     published: v.boolean(),
-    publishedAt: v.number(),
+    /** Set by the gallery, whatever the artist chose. */
+    hidden: v.boolean(),
+    /** Worked out by `syncVisibility`. Public pages only ever read this. */
+    onShow: v.boolean(),
+    addedAt: v.number(),
     availability,
     /** Whole cents in Australian dollars. Unset when it isn't for sale. */
     priceCents: v.optional(v.number()),
   })
     .index('by_slug', ['slug'])
-    .index('by_artist', ['artistId', 'published', 'publishedAt'])
-    .index('by_published', ['published', 'publishedAt'])
-    .index('by_medium', ['published', 'medium', 'publishedAt'])
-    .index('by_availability', ['published', 'availability', 'publishedAt'])
+    .index('by_image', ['image.storageId'])
+    .index('by_artist', ['artistId', 'addedAt'])
+    .index('by_artist_on_show', ['artistId', 'onShow', 'addedAt'])
+    .index('by_on_show', ['onShow', 'addedAt'])
+    .index('by_medium', ['onShow', 'medium', 'addedAt'])
+    .index('by_availability', ['onShow', 'availability', 'addedAt'])
     .index('by_medium_and_availability', [
-      'published',
+      'onShow',
       'medium',
       'availability',
-      'publishedAt',
+      'addedAt',
     ]),
 
   orders: defineTable({

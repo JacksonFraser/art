@@ -18,21 +18,20 @@ export const list = query({
   handler: async (ctx) => {
     const artists = await ctx.db
       .query('artists')
-      .withIndex('by_name')
+      .withIndex('by_on_show', (q) => q.eq('onShow', true))
       .take(200)
-    const withWork = await Promise.all(
+    return await Promise.all(
       artists.map(async ({ _id, name, slug, location, bio }) => {
         const artworks = await ctx.db
           .query('artworks')
-          .withIndex('by_artist', (q) =>
-            q.eq('artistId', _id).eq('published', true),
+          .withIndex('by_artist_on_show', (q) =>
+            q.eq('artistId', _id).eq('onShow', true),
           )
           .order('desc')
           .take(3)
         return { name, slug, location, bio, latest: await toCards(ctx, artworks) }
       }),
     )
-    return withWork.filter((artist) => artist.latest.length > 0)
   },
 })
 
@@ -47,12 +46,12 @@ export const bySlug = query({
       .query('artists')
       .withIndex('by_slug', (q) => q.eq('slug', args.slug))
       .unique()
-    if (!artist) return null
+    if (!artist || artist.hidden) return null
 
     const artworks = await ctx.db
       .query('artworks')
-      .withIndex('by_artist', (q) =>
-        q.eq('artistId', artist._id).eq('published', true),
+      .withIndex('by_artist_on_show', (q) =>
+        q.eq('artistId', artist._id).eq('onShow', true),
       )
       .order('desc')
       .take(200)

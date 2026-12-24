@@ -13,12 +13,17 @@ import type {
   FilterApi,
   FunctionReference,
 } from "convex/server";
+import type * as access from "../access.js";
 import type * as artists from "../artists.js";
 import type * as artworks from "../artworks.js";
+import type * as auth from "../auth.js";
 import type * as model from "../model.js";
+import type * as moderation from "../moderation.js";
 import type * as orders from "../orders.js";
 import type * as samples from "../samples.js";
 import type * as seed from "../seed.js";
+import type * as studio from "../studio.js";
+import type * as users from "../users.js";
 
 /**
  * A utility for referencing Convex functions in your app's API.
@@ -29,12 +34,17 @@ import type * as seed from "../seed.js";
  * ```
  */
 declare const fullApi: ApiFromModules<{
+  access: typeof access;
   artists: typeof artists;
   artworks: typeof artworks;
+  auth: typeof auth;
   model: typeof model;
+  moderation: typeof moderation;
   orders: typeof orders;
   samples: typeof samples;
   seed: typeof seed;
+  studio: typeof studio;
+  users: typeof users;
 }>;
 export declare const api: FilterApi<
   typeof fullApi,
@@ -44,3 +54,8 @@ export declare const internal: FilterApi<
   typeof fullApi,
   FunctionReference<any, "internal">
 >;
+
+export declare const components: {
+  auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  authGoogle: import("@convex-dev/auth/components/google/_generated/component.js").ComponentApi<"authGoogle">;
+};

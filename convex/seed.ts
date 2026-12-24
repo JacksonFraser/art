@@ -1,6 +1,7 @@
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import { internalAction, internalMutation, internalQuery } from './_generated/server'
+import { slugify } from './model'
 import { sampleArtists, sampleArtworks } from './samples'
 
 /** Hang the sample artworks in an empty gallery: `npm run seed`. */
@@ -56,6 +57,8 @@ export const insert = internalMutation({
               await ctx.db.insert('artists', {
                 ...artist,
                 slug: slugify(artist.name),
+                hidden: false,
+                onShow: true,
               }),
             ] as const,
         ),
@@ -72,7 +75,9 @@ export const insert = internalMutation({
         slug: slugify(sample.title),
         image: { ...images[i], alt },
         published: true,
-        publishedAt: newest - (sampleArtworks.length - 1 - i) * day,
+        hidden: false,
+        onShow: true,
+        addedAt: newest - (sampleArtworks.length - 1 - i) * day,
         availability: sold
           ? 'sold'
           : priceDollars === undefined
@@ -92,11 +97,4 @@ function pixels(widthCm: number, heightCm: number) {
     width: Math.round(widthCm * scale),
     height: Math.round(heightCm * scale),
   }
-}
-
-function slugify(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
 }

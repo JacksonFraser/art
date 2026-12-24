@@ -1,36 +1,62 @@
 # Art
 
-An online gallery where artists show and sell their work. Every work is one of a kind.
+An online gallery where anyone can show and sell their work. Every work is one of a kind.
 
-It runs on Node, with [TanStack Start](https://tanstack.com/start) for the pages and [Convex](https://docs.convex.dev) for the data, pictures and rules.
+It runs on Node, with [TanStack Start](https://tanstack.com/start) for the pages, [Convex](https://docs.convex.dev) for the data, pictures and rules, and [Convex Auth](https://docs.convex.dev/auth/convex-auth/) for signing in with Google.
 
-## Run it
+## Set it up
 
 You need Node 22.12 or later.
 
-```bash
-npm install
-npm run dev:backend   # leave this running; choose "run locally" to skip making an account
-npm run seed          # in another terminal: hangs ten sample artworks
-npm run dev           # http://localhost:3000
-```
+1. **Start Convex.** This makes the backend and writes its address to `.env.local`. It can run on your computer without an account. It stops and asks for the Google settings, which come next.
 
-`npm test` checks the gallery's rules, and `npm run typecheck` checks the types.
+   ```bash
+   npm install
+   npx convex dev
+   ```
+
+2. **Make a Google sign-in client.** In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create an OAuth client of the type "Web application". Give it one redirect URI: the address this prints, followed by `/oauth/google/callback`.
+
+   ```bash
+   npx convex env get CONVEX_SITE_URL
+   ```
+
+3. **Give Convex the settings.** They stay in Convex and never go in this repo, which is public. `GALLERY_ADMINS` lists the Google addresses that can hide and remove work, split by commas.
+
+   ```bash
+   npx convex env set AUTH_GOOGLE_CLIENT_ID "your client id"
+   npx convex env set AUTH_GOOGLE_CLIENT_SECRET "your client secret"
+   npx convex env set SITE_URL http://localhost:3000
+   npx convex env set GALLERY_ADMINS "you@example.com"
+   ```
+
+4. **Run it.** Keep `npx convex dev` going in one terminal, and use another for these. `npm run seed` hangs ten invented artworks, and only in an empty gallery.
+
+   ```bash
+   npm run seed
+   npm run dev
+   ```
+
+The gallery is then at http://localhost:3000. `npm test` checks the rules, and `npm run typecheck` checks the types.
 
 ## How it fits together
 
-- `convex/schema.ts`: artists, artworks and orders.
-- `convex/artworks.ts`, `convex/artists.ts`: what the public pages can read. Drafts never leave the backend.
-- `convex/orders.ts`: holding an artwork while someone pays, marking it sold, and putting it back when they don't pay.
-- `convex/samples.ts`, `convex/seed.ts`: invented artists and drawn-in-code pictures. Delete both once real work is in.
-- `src/routes`: one file for each page. Pages arrive with their data already in them, then stay live.
+- `convex/schema.ts`: people, artists, artworks and orders.
+- `convex/artworks.ts`, `convex/artists.ts`: what the public pages can read.
+- `convex/studio.ts`: what artists can do with their own page and work.
+- `convex/moderation.ts`: what the gallery can do to anyone's.
+- `convex/orders.ts`: holding an artwork while someone pays, and marking it sold.
+- `convex/model.ts`: `syncVisibility` is the one place that decides what the public can see.
+- `src/routes`: one file for each page. Everything under `studio` needs a signed-in person.
 
 A Convex function runs as one transaction, so an artwork can't be sold to two people. That covers what the 2023 version planned separate services and Kafka messages for.
 
-## Not built yet
+## Before it opens
 
-- **Artist sign-in and uploads.** Until then, artworks go in through the seed file or the Convex dashboard.
-- **Taking payment.** Nothing public can call `convex/orders.ts` yet. Checkout needs a payment account; it then calls `orders.hold`, and the provider's confirmation calls `orders.markPaid`.
-- **Picture resizing.** Pictures are shown as uploaded.
+- **Payments.** Orders stop just before payment, and nobody can start one until `BUYING` is set to `open`. The provider's page opens from `src/routes/orders/$id.tsx`, and its confirmation calls `orders.markPaid`. Artists also need a way to be paid their share.
+- **Delivery.** Nothing asks the buyer for an address yet.
+- **Limits.** Anyone can hold a work for 30 minutes without paying, so add a limit for each visitor before setting `BUYING`.
+- **Rules for artists.** There are no terms of use or privacy page.
+- **Samples.** Delete `convex/samples.ts` and `convex/seed.ts` once real work is in.
 
 The 2023 Java version is in the history, up to commit 9683beb.

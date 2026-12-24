@@ -1,6 +1,5 @@
-todo
+# Art
 
-notes on kafka
+An online art gallery where artists show and sell their work. It is being rebuilt from scratch on Node, TanStack Start and Convex.
 
-- when user is deleted, publish to artwork module to delete the user's artwork
-- when an artwork is deleted or sold, publish a kafka message to the user module to remove from liked list. 
+The 2023 Java version is in the history, up to commit 9683beb.

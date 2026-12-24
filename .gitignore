@@ -1,0 +1,11 @@
+node_modules
+.output
+.nitro
+.tanstack
+.convex
+dist
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store

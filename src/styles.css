@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/familjen-grotesk';
+
+@theme {
+  --font-sans: 'Familjen Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #ffffff;
+  --color-ink: #16191b;
+  --color-quiet: #5c6468;
+  --color-line: #d9dddf;
+  /* The painted wall the lead artwork hangs on, and the plain one elsewhere. */
+  --color-wall: #0d4a4c;
+  --color-plaster: #eceff0;
+  /* The sticker a gallery puts beside a sold work. */
+  --color-dot: #e0202b;
+
+  --shadow-hung: 0 1px 2px rgb(0 0 0 / 0.35), 0 18px 30px -12px rgb(0 0 0 / 0.5);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-paper);
+  }
+
+  body {
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-dot);
+    outline-offset: 3px;
+  }
+}

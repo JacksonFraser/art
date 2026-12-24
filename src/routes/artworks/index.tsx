@@ -57,8 +57,8 @@ function FilterLink({
       // Without `exact`, a link also counts as current on any narrower filter.
       activeOptions={{ exact: true }}
       aria-current={on || undefined}
-      className={`inline-flex min-h-11 items-center border px-4 font-medium ${
-        on ? 'border-ink bg-ink text-paper' : 'border-line hover:border-ink'
+      className={`inline-flex min-h-11 items-center underline-offset-[0.4em] ${
+        on ? 'underline' : 'text-grey hover:text-black'
       }`}
     >
       {children}
@@ -75,11 +75,11 @@ function Artworks() {
   })
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pt-8 sm:px-8 sm:pt-12">
-      <h1 className="text-4xl font-bold sm:text-5xl">
+    <main className="page pt-10 sm:pt-16">
+      <h1 className="text-4xl leading-none sm:text-6xl">
         {medium ? mediums[medium] : 'Artworks'}
       </h1>
-      <nav aria-label="Filter artworks" className="mt-6 mb-10 flex flex-wrap gap-2">
+      <nav aria-label="Filter artworks" className="mt-6 mb-12 flex flex-wrap gap-x-6 sm:mb-20">
         <FilterLink search={{ available }} on={!medium}>
           Everything
         </FilterLink>
@@ -110,7 +110,7 @@ function Artworks() {
           Nothing like that is on the walls right now.{' '}
           <Link
             to="/artworks"
-            className="font-semibold underline underline-offset-4"
+            className="text-link"
           >
             See everything
           </Link>
@@ -121,7 +121,7 @@ function Artworks() {
           to="/artworks"
           search={{ medium, available, show: (show ?? PAGE) + PAGE }}
           resetScroll={false}
-          className="mt-14 inline-flex min-h-12 items-center bg-ink px-6 text-lg font-semibold text-paper"
+          className="text-link mt-20 inline-block py-2 text-lg"
         >
           Show more
         </Link>

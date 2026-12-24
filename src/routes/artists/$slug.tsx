@@ -34,12 +34,12 @@ function ArtistPage() {
   if (!artist) return <NotFound />
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pt-8 sm:px-8 sm:pt-12">
-      <h1 className="text-4xl leading-[1.05] font-bold sm:text-6xl">
+    <main className="page pt-10 sm:pt-16">
+      <h1 className="text-4xl leading-none sm:text-6xl">
         {artist.name}
       </h1>
-      {artist.location && <p className="mt-2 text-quiet">{artist.location}</p>}
-      <p className="mt-5 mb-12 max-w-prose text-xl">{artist.bio}</p>
+      {artist.location && <p className="mt-3 text-grey">{artist.location}</p>}
+      <p className="mt-6 mb-16 max-w-prose text-lg sm:mb-24">{artist.bio}</p>
       <ArtworkGrid artworks={artist.artworks} showArtist={false} />
     </main>
   )

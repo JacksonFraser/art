@@ -28,7 +28,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 })
 
 const navLink =
-  'py-2 underline-offset-8 decoration-2 hover:underline aria-[current=page]:underline'
+  'py-2 underline-offset-[0.4em] hover:underline aria-[current=page]:underline'
 
 function Root() {
   return (
@@ -37,15 +37,11 @@ function Root() {
         <HeadContent />
       </head>
       <body>
-        <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link
-            to="/"
-            className="flex items-baseline gap-1 text-3xl leading-none font-bold"
-          >
+        <header className="page flex items-center justify-between py-5">
+          <Link to="/" className="py-2 text-xl font-medium tracking-tight">
             Art
-            <span aria-hidden className="size-2.5 rounded-full bg-dot" />
           </Link>
-          <nav aria-label="Main" className="flex gap-6 text-lg font-medium">
+          <nav aria-label="Main" className="flex gap-7">
             <Link to="/artworks" className={navLink}>
               Artworks
             </Link>
@@ -55,9 +51,9 @@ function Root() {
           </nav>
         </header>
         <Outlet />
-        <footer className="mt-24 border-t border-line">
-          <p className="mx-auto max-w-6xl px-5 py-10 text-quiet sm:px-8">
-            Every work here is one of a kind. A red dot means it has sold.
+        <footer className="page mt-28 sm:mt-40">
+          <p className="border-t border-hairline py-8 text-sm text-grey">
+            Every work here is one of a kind. A dot means it has sold.
           </p>
         </footer>
         <Scripts />

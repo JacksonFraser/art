@@ -44,42 +44,40 @@ function ArtworkPage() {
 
   const { artwork, description, materials, moreByArtist } = data
   return (
-    <main>
-      <div className="bg-plaster px-5 py-8 sm:px-8 sm:py-14">
-        <ArtworkImage
-          image={artwork.image}
-          eager
-          className="mx-auto h-auto max-h-[80svh] w-auto max-w-full shadow-hung"
-        />
-      </div>
+    <main className="page">
+      <ArtworkImage
+        image={artwork.image}
+        eager
+        className="mx-auto mt-4 h-auto max-h-[82svh] w-auto max-w-full sm:mt-8"
+      />
 
-      <div className="mx-auto grid max-w-6xl gap-12 px-5 pt-10 sm:px-8 sm:pt-14 lg:grid-cols-2 lg:gap-16">
+      <div className="grid gap-16 pt-14 sm:pt-24 lg:grid-cols-2 lg:gap-24">
         <div>
-          <h1 className="text-4xl leading-[1.05] font-bold text-balance sm:text-5xl">
+          <h1 className="text-4xl leading-none sm:text-6xl">
             {artwork.title}
           </h1>
-          <p className="mt-3 text-xl">
+          <p className="mt-4 text-lg">
             <Link
               to="/artists/$slug"
               params={{ slug: artwork.artist.slug }}
-              className="font-semibold underline underline-offset-4"
+              className="text-link"
             >
               {artwork.artist.name}
             </Link>
             , {artwork.year}
           </p>
-          <p className="mt-6 max-w-prose text-lg">{description}</p>
-          <p className="mt-6 text-quiet">
+          <p className="mt-8 max-w-prose text-lg">{description}</p>
+          <p className="mt-8 text-grey">
             {materials}
             <br />
             {formatSize(artwork)}
           </p>
-          <div className="mt-8 border-t border-line pt-6">
-            <p className="text-3xl font-semibold">
+          <div className="mt-10">
+            <p className="text-2xl">
               <SaleStatus artwork={artwork} />
             </p>
             {artwork.availability === 'available' && (
-              <p className="mt-2 text-quiet">Online checkout isn’t open yet.</p>
+              <p className="mt-1 text-grey">Online checkout isn’t open yet.</p>
             )}
           </div>
         </div>
@@ -87,8 +85,8 @@ function ArtworkPage() {
       </div>
 
       {moreByArtist.length > 0 && (
-        <section className="mx-auto max-w-6xl px-5 pt-20 sm:px-8 sm:pt-28">
-          <h2 className="mb-8 text-3xl font-bold">
+        <section className="pt-24 sm:pt-40">
+          <h2 className="mb-10 text-3xl sm:mb-14 sm:text-4xl">
             More by {artwork.artist.name}
           </h2>
           <ArtworkGrid artworks={moreByArtist} showArtist={false} />

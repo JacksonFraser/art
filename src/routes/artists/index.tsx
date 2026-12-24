@@ -16,16 +16,16 @@ export const Route = createFileRoute('/artists/')({
 function Artists() {
   const { data } = useSuspenseQuery(artists)
   return (
-    <main className="mx-auto max-w-6xl px-5 pt-8 sm:px-8 sm:pt-12">
-      <h1 className="text-4xl font-bold sm:text-5xl">Artists</h1>
-      <ul className="mt-8">
+    <main className="page pt-10 sm:pt-16">
+      <h1 className="text-4xl leading-none sm:text-6xl">Artists</h1>
+      <ul className="mt-10 sm:mt-16">
         {data.map((artist) => (
           <li
             key={artist.slug}
-            className="grid gap-6 border-t border-line py-8 sm:py-10 lg:grid-cols-2 lg:gap-12"
+            className="grid gap-8 border-t border-hairline py-10 sm:py-14 lg:grid-cols-2 lg:gap-24"
           >
             <div>
-              <h2 className="text-2xl font-bold sm:text-3xl">
+              <h2 className="text-2xl sm:text-3xl">
                 <Link
                   to="/artists/$slug"
                   params={{ slug: artist.slug }}
@@ -35,11 +35,11 @@ function Artists() {
                 </Link>
               </h2>
               {artist.location && (
-                <p className="mt-1 text-quiet">{artist.location}</p>
+                <p className="mt-1 text-grey">{artist.location}</p>
               )}
-              <p className="mt-3 max-w-prose text-lg">{artist.bio}</p>
+              <p className="mt-4 max-w-prose">{artist.bio}</p>
             </div>
-            <div className="flex h-32 items-end gap-4 sm:h-44">
+            <div className="flex h-32 items-end gap-5 sm:h-48">
               {artist.latest.map((artwork) => (
                 <Link
                   key={artwork.slug}

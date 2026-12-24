@@ -1,6 +1,7 @@
 import { convexQuery } from '@convex-dev/react-query'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
 import { ArtworkGrid } from '#/components/ArtworkGrid'
 import type { Medium } from '#/lib/gallery'
 import { mediums, pageTitle } from '#/lib/gallery'
@@ -40,8 +41,30 @@ export const Route = createFileRoute('/artworks/')({
   component: Artworks,
 })
 
-const filterLink =
-  'inline-flex min-h-11 items-center border border-line px-4 font-medium hover:border-ink aria-[current=true]:border-ink aria-[current=true]:bg-ink aria-[current=true]:text-paper'
+function FilterLink({
+  search,
+  on,
+  children,
+}: {
+  search: Filters
+  on: boolean
+  children: ReactNode
+}) {
+  return (
+    <Link
+      to="/artworks"
+      search={search}
+      // Without `exact`, a link also counts as current on any narrower filter.
+      activeOptions={{ exact: true }}
+      aria-current={on || undefined}
+      className={`inline-flex min-h-11 items-center border px-4 font-medium ${
+        on ? 'border-ink bg-ink text-paper' : 'border-line hover:border-ink'
+      }`}
+    >
+      {children}
+    </Link>
+  )
+}
 
 function Artworks() {
   const filters = Route.useSearch()
@@ -57,33 +80,26 @@ function Artworks() {
         {medium ? mediums[medium] : 'Artworks'}
       </h1>
       <nav aria-label="Filter artworks" className="mt-6 mb-10 flex flex-wrap gap-2">
-        <Link
-          to="/artworks"
-          search={{ available }}
-          aria-current={!medium}
-          className={filterLink}
-        >
+        <FilterLink search={{ available }} on={!medium}>
           Everything
-        </Link>
+        </FilterLink>
         {Object.entries(mediums).map(([key, label]) => (
-          <Link
+          <FilterLink
             key={key}
-            to="/artworks"
             search={{ medium: key as Medium, available }}
-            aria-current={medium === key}
-            className={filterLink}
+            on={medium === key}
           >
             {label}
-          </Link>
+          </FilterLink>
         ))}
-        <Link
-          to="/artworks"
-          search={{ medium, available: available ? undefined : true }}
-          aria-current={available === true}
-          className={`${filterLink} sm:ml-auto`}
-        >
-          Only what’s for sale
-        </Link>
+        <span className="sm:ml-auto">
+          <FilterLink
+            search={{ medium, available: available ? undefined : true }}
+            on={available === true}
+          >
+            Only what’s for sale
+          </FilterLink>
+        </span>
       </nav>
 
       {data && data.artworks.length > 0 && (

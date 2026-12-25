@@ -1,0 +1,133 @@
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { useMutation, useQuery } from 'convex/react'
+import type { FunctionReturnType } from 'convex/server'
+import { ConfirmButton } from '#/components/ConfirmButton'
+import { Problem } from '#/components/Field'
+import { onSale } from '#/lib/gallery'
+import { useSubmit } from '#/lib/submit'
+import { api } from '#convex/_generated/api'
+
+type Artist = FunctionReturnType<typeof api.moderation.everyone>[number]
+
+export const Route = createFileRoute('/studio/manage')({ component: Manage })
+
+function Manage() {
+  const me = useQuery(api.studio.me)
+  const artists = useQuery(
+    api.moderation.everyone,
+    me?.isAdmin ? {} : 'skip',
+  )
+  if (me && !me.isAdmin) return <p>Only the gallery can open this page.</p>
+  if (!artists) return null
+
+  return (
+    <>
+      <h1 className="text-4xl leading-none sm:text-6xl">Manage the gallery</h1>
+      <p className="mt-6 max-w-prose text-lg">
+        Hiding can be undone, and a hidden artist can’t put anything back up.
+        Removing is for good, though the same person could join again.
+      </p>
+      <ul className="mt-12">
+        {artists.map((artist) => (
+          <ArtistRow key={artist.id} artist={artist} />
+        ))}
+      </ul>
+    </>
+  )
+}
+
+function ArtistRow({ artist }: { artist: Artist }) {
+  const setHidden = useMutation(api.moderation.setArtistHidden)
+  const remove = useMutation(api.moderation.removeArtist)
+  const { busy, problem, submit } = useSubmit()
+  const { id, hidden } = artist
+
+  return (
+    <li className="border-t border-hairline py-10">
+      <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
+        <h2 className="text-2xl">
+          {hidden ? (
+            <span className="text-grey">{artist.name} (hidden)</span>
+          ) : (
+            <Link
+              to="/artists/$slug"
+              params={{ slug: artist.slug }}
+              className="underline-offset-4 hover:underline"
+            >
+              {artist.name}
+            </Link>
+          )}
+        </h2>
+        {artist.email && <span className="text-grey">{artist.email}</span>}
+        <span className="flex flex-wrap gap-x-6 sm:ml-auto">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => submit(() => setHidden({ id, hidden: !hidden }))}
+            className="text-link cursor-pointer"
+          >
+            {hidden ? 'Show again' : 'Hide'}
+          </button>
+          <ConfirmButton
+            label="Remove"
+            question={`Delete ${artist.name} and all of their work for good?`}
+            confirm="Delete everything"
+            disabled={busy}
+            onConfirm={() => submit(() => remove({ id }))}
+          />
+        </span>
+      </div>
+      <Problem>{problem}</Problem>
+      {artist.artworks.length > 0 && (
+        <ul className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-4 lg:grid-cols-6">
+          {artist.artworks.map((artwork) => (
+            <WorkTile key={artwork.id} artwork={artwork} />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+function WorkTile({ artwork }: { artwork: Artist['artworks'][number] }) {
+  const setHidden = useMutation(api.moderation.setWorkHidden)
+  const remove = useMutation(api.moderation.removeWork)
+  const { busy, problem, submit } = useSubmit()
+  const { id, hidden } = artwork
+
+  return (
+    <li className="text-sm">
+      <img
+        src={artwork.imageUrl ?? undefined}
+        alt=""
+        className={`aspect-square w-full object-contain object-bottom ${hidden ? 'opacity-30' : ''}`}
+      />
+      <p className="mt-3 font-medium">{artwork.title}</p>
+      <p className="text-grey">
+        {hidden
+          ? 'Hidden'
+          : artwork.published
+            ? onSale[artwork.availability]
+            : 'Draft'}
+      </p>
+      <p className="mt-1 flex flex-wrap gap-x-4">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => submit(() => setHidden({ id, hidden: !hidden }))}
+          className="text-link cursor-pointer"
+        >
+          {hidden ? 'Show again' : 'Hide'}
+        </button>
+        <ConfirmButton
+          label="Remove"
+          question="Delete it for good?"
+          confirm="Delete it"
+          disabled={busy}
+          onConfirm={() => submit(() => remove({ id }))}
+        />
+      </p>
+      <Problem>{problem}</Problem>
+    </li>
+  )
+}

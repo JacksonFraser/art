@@ -1,0 +1,66 @@
+name: Deploy Convex
+
+# Push only. A pull request never runs this, so one from a fork can't reach the
+# deploy key. GitHub logs here are public: print names and counts, never values.
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'convex/**'
+      - 'package-lock.json'
+      - '.github/workflows/deploy-convex.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-convex
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # The deploy key is saved in this GitHub environment.
+    environment: prod
+    timeout-minutes: 15
+    env:
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # The key is given to single steps below, never to installs or tests.
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+
+      # The functions won't deploy until both of these exist. Real values are set
+      # in the Convex dashboard, and this never overwrites them.
+      - name: Hold a place for the Google sign-in settings
+        run: |
+          names=$(npx convex env list --names-only)
+          for name in AUTH_GOOGLE_CLIENT_ID AUTH_GOOGLE_CLIENT_SECRET; do
+            grep -qx "$name" <<< "$names" || npx convex env set "$name" not-set-yet
+          done
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+
+      - name: Deploy
+        run: npx convex deploy
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+
+      - name: Generated code matches the repo
+        run: git diff --exit-code -- convex/_generated
+
+      - name: List what is live, by name only
+        run: |
+          echo "Tables:" && npx convex data
+          echo "Settings:" && npx convex env list --names-only
+          echo "Functions:" && npx convex function-spec | jq -r '.functions[].identifier // empty'
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}

@@ -1,0 +1,106 @@
+import { v } from 'convex/values'
+import type { Doc, Id } from './_generated/dataModel'
+import type { MutationCtx, QueryCtx } from './_generated/server'
+import { availability, medium } from './schema'
+
+/** What a visitor may see of an artwork wherever it hangs in a list. */
+export const artworkCard = v.object({
+  slug: v.string(),
+  title: v.string(),
+  artist: v.object({ name: v.string(), slug: v.string() }),
+  medium,
+  year: v.number(),
+  widthCm: v.number(),
+  heightCm: v.number(),
+  image: v.object({
+    url: v.string(),
+    width: v.number(),
+    height: v.number(),
+    alt: v.string(),
+  }),
+  availability,
+  priceCents: v.optional(v.number()),
+})
+
+export async function toCard(ctx: QueryCtx, artwork: Doc<'artworks'>) {
+  const [artist, url] = await Promise.all([
+    ctx.db.get(artwork.artistId),
+    ctx.storage.getUrl(artwork.image.storageId),
+  ])
+  // An artwork that lost its artist or its picture has nothing to show.
+  if (!artist || !url) return null
+
+  const { width, height, alt } = artwork.image
+  return {
+    slug: artwork.slug,
+    title: artwork.title,
+    artist: { name: artist.name, slug: artist.slug },
+    medium: artwork.medium,
+    year: artwork.year,
+    widthCm: artwork.widthCm,
+    heightCm: artwork.heightCm,
+    image: { url, width, height, alt },
+    availability: artwork.availability,
+    priceCents: artwork.priceCents,
+  }
+}
+
+export async function toCards(ctx: QueryCtx, artworks: Doc<'artworks'>[]) {
+  const cards = await Promise.all(artworks.map((a) => toCard(ctx, a)))
+  return cards.filter((card) => card !== null)
+}
+
+/** An artist's whole shelf fits in one transaction. */
+export const MAX_ARTWORKS = 200
+
+export const artworksBy = (ctx: QueryCtx, artistId: Id<'artists'>) =>
+  ctx.db
+    .query('artworks')
+    .withIndex('by_artist', (q) => q.eq('artistId', artistId))
+    .order('desc')
+    .take(MAX_ARTWORKS)
+
+/**
+ * Work out again what the public may see of an artist. Call it after anything
+ * that adds, removes, hides or publishes, so no caller has to remember the rule.
+ */
+export async function syncVisibility(ctx: MutationCtx, artistId: Id<'artists'>) {
+  const artist = await ctx.db.get(artistId)
+  if (!artist) return
+
+  let anyOnShow = false
+  for (const artwork of await artworksBy(ctx, artistId)) {
+    const onShow = artwork.published && !artwork.hidden && !artist.hidden
+    anyOnShow ||= onShow
+    if (artwork.onShow !== onShow) await ctx.db.patch(artwork._id, { onShow })
+  }
+  if (artist.onShow !== anyOnShow) {
+    await ctx.db.patch(artistId, { onShow: anyOnShow })
+  }
+}
+
+export function slugify(text: string) {
+  return text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+/** A web address for the page that nothing else in the table has. */
+export async function freeSlug(
+  ctx: QueryCtx,
+  table: 'artists' | 'artworks',
+  text: string,
+) {
+  const base = slugify(text) || 'untitled'
+  for (let n = 1; ; n++) {
+    const slug = n === 1 ? base : `${base}-${n}`
+    const taken = await ctx.db
+      .query(table)
+      .withIndex('by_slug', (q) => q.eq('slug', slug))
+      .first()
+    if (!taken) return slug
+  }
+}

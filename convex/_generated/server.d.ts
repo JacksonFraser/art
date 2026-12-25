@@ -32,9 +32,9 @@ type Env = {
   readonly CONVEX_SITE_URL: string;
   readonly AUTH_GOOGLE_CLIENT_ID: string;
   readonly AUTH_GOOGLE_CLIENT_SECRET: string;
-  readonly SITE_URL: string | undefined;
-  readonly GALLERY_ADMINS: string | undefined;
   readonly BUYING: "open" | undefined;
+  readonly GALLERY_ADMINS: string | undefined;
+  readonly SITE_URL: string | undefined;
 };
 
 /**

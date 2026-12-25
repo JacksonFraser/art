@@ -39,12 +39,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-      # First deploy only: a deploy replaces whatever functions are there.
-      - name: Check the project is empty
-        run: node .github/scripts/check-empty.mjs
-        env:
-          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-
       # The functions won't deploy until both of these exist. Real values are set
       # in the Convex dashboard, and this never overwrites them.
       - name: Hold a place for the Google sign-in settings
@@ -63,3 +57,9 @@ jobs:
 
       - name: Generated code matches the repo
         run: git diff --exit-code -- convex/_generated
+
+      # Temporary: one test against the live server, which clears up after itself.
+      - name: Test the live server
+        run: node .github/scripts/live-check.mjs
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}

@@ -41,11 +41,11 @@ export const Route = createFileRoute('/artworks/$slug')({
 function ArtworkPage() {
   const { slug } = Route.useParams()
   const { data } = useSuspenseQuery(artworkCalled(slug))
-  const { data: canBuy } = useSuspenseQuery(buyingIsOpen)
+  const { data: isOpen } = useSuspenseQuery(buyingIsOpen)
   // It can be taken down while someone is looking at it.
   if (!data) return <NotFound />
 
-  const { artwork, description, materials, moreByArtist } = data
+  const { artwork, description, materials, canBuy, moreByArtist } = data
   return (
     <main className="page">
       <ArtworkImage
@@ -89,7 +89,11 @@ function ArtworkPage() {
                   Buy
                 </Link>
               ) : (
-                <p className="mt-1 text-grey">Buying online isn’t open yet.</p>
+                <p className="mt-1 text-grey">
+                  {isOpen
+                    ? 'It can be bought once the artist has set up payments.'
+                    : 'Buying online isn’t open yet.'}
+                </p>
               ))}
           </div>
         </div>

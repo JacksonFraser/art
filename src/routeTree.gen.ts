@@ -26,7 +26,9 @@ import { Route as AccountOrdersIdRouteImport } from './routes/_account/orders/$i
 import { Route as AccountStudioIndexRouteImport } from './routes/_account/studio/index'
 import { Route as AccountStudioIdRouteImport } from './routes/_account/studio/$id'
 import { Route as AccountStudioNewRouteImport } from './routes/_account/studio/new'
+import { Route as AccountStudioPayoutsRouteImport } from './routes/_account/studio/payouts'
 import { Route as AccountStudioProfileRouteImport } from './routes/_account/studio/profile'
+import { Route as AccountStudioSalesRouteImport } from './routes/_account/studio/sales'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -113,9 +115,19 @@ const AccountStudioNewRoute = AccountStudioNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AccountStudioRouteRoute,
 } as any)
+const AccountStudioPayoutsRoute = AccountStudioPayoutsRouteImport.update({
+  id: '/payouts',
+  path: '/payouts',
+  getParentRoute: () => AccountStudioRouteRoute,
+} as any)
 const AccountStudioProfileRoute = AccountStudioProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => AccountStudioRouteRoute,
+} as any)
+const AccountStudioSalesRoute = AccountStudioSalesRouteImport.update({
+  id: '/sales',
+  path: '/sales',
   getParentRoute: () => AccountStudioRouteRoute,
 } as any)
 
@@ -134,7 +146,9 @@ export interface FileRoutesByFullPath {
   '/orders/$id': typeof AccountOrdersIdRoute
   '/studio/$id': typeof AccountStudioIdRoute
   '/studio/new': typeof AccountStudioNewRoute
+  '/studio/payouts': typeof AccountStudioPayoutsRoute
   '/studio/profile': typeof AccountStudioProfileRoute
+  '/studio/sales': typeof AccountStudioSalesRoute
   '/collection/': typeof AccountCollectionIndexRoute
   '/studio/': typeof AccountStudioIndexRoute
 }
@@ -151,7 +165,9 @@ export interface FileRoutesByTo {
   '/orders/$id': typeof AccountOrdersIdRoute
   '/studio/$id': typeof AccountStudioIdRoute
   '/studio/new': typeof AccountStudioNewRoute
+  '/studio/payouts': typeof AccountStudioPayoutsRoute
   '/studio/profile': typeof AccountStudioProfileRoute
+  '/studio/sales': typeof AccountStudioSalesRoute
   '/collection': typeof AccountCollectionIndexRoute
   '/studio': typeof AccountStudioIndexRoute
 }
@@ -172,7 +188,9 @@ export interface FileRoutesById {
   '/_account/orders/$id': typeof AccountOrdersIdRoute
   '/_account/studio/$id': typeof AccountStudioIdRoute
   '/_account/studio/new': typeof AccountStudioNewRoute
+  '/_account/studio/payouts': typeof AccountStudioPayoutsRoute
   '/_account/studio/profile': typeof AccountStudioProfileRoute
+  '/_account/studio/sales': typeof AccountStudioSalesRoute
   '/_account/collection/': typeof AccountCollectionIndexRoute
   '/_account/studio/': typeof AccountStudioIndexRoute
 }
@@ -193,7 +211,9 @@ export interface FileRouteTypes {
     | '/orders/$id'
     | '/studio/$id'
     | '/studio/new'
+    | '/studio/payouts'
     | '/studio/profile'
+    | '/studio/sales'
     | '/collection/'
     | '/studio/'
   fileRoutesByTo: FileRoutesByTo
@@ -210,7 +230,9 @@ export interface FileRouteTypes {
     | '/orders/$id'
     | '/studio/$id'
     | '/studio/new'
+    | '/studio/payouts'
     | '/studio/profile'
+    | '/studio/sales'
     | '/collection'
     | '/studio'
   id:
@@ -230,7 +252,9 @@ export interface FileRouteTypes {
     | '/_account/orders/$id'
     | '/_account/studio/$id'
     | '/_account/studio/new'
+    | '/_account/studio/payouts'
     | '/_account/studio/profile'
+    | '/_account/studio/sales'
     | '/_account/collection/'
     | '/_account/studio/'
   fileRoutesById: FileRoutesById
@@ -365,11 +389,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountStudioNewRouteImport
       parentRoute: typeof AccountStudioRouteRoute
     }
+    '/_account/studio/payouts': {
+      id: '/_account/studio/payouts'
+      path: '/payouts'
+      fullPath: '/studio/payouts'
+      preLoaderRoute: typeof AccountStudioPayoutsRouteImport
+      parentRoute: typeof AccountStudioRouteRoute
+    }
     '/_account/studio/profile': {
       id: '/_account/studio/profile'
       path: '/profile'
       fullPath: '/studio/profile'
       preLoaderRoute: typeof AccountStudioProfileRouteImport
+      parentRoute: typeof AccountStudioRouteRoute
+    }
+    '/_account/studio/sales': {
+      id: '/_account/studio/sales'
+      path: '/sales'
+      fullPath: '/studio/sales'
+      preLoaderRoute: typeof AccountStudioSalesRouteImport
       parentRoute: typeof AccountStudioRouteRoute
     }
   }
@@ -394,14 +432,18 @@ const AccountCollectionRouteRouteWithChildren =
 interface AccountStudioRouteRouteChildren {
   AccountStudioIdRoute: typeof AccountStudioIdRoute
   AccountStudioNewRoute: typeof AccountStudioNewRoute
+  AccountStudioPayoutsRoute: typeof AccountStudioPayoutsRoute
   AccountStudioProfileRoute: typeof AccountStudioProfileRoute
+  AccountStudioSalesRoute: typeof AccountStudioSalesRoute
   AccountStudioIndexRoute: typeof AccountStudioIndexRoute
 }
 
 const AccountStudioRouteRouteChildren: AccountStudioRouteRouteChildren = {
   AccountStudioIdRoute: AccountStudioIdRoute,
   AccountStudioNewRoute: AccountStudioNewRoute,
+  AccountStudioPayoutsRoute: AccountStudioPayoutsRoute,
   AccountStudioProfileRoute: AccountStudioProfileRoute,
+  AccountStudioSalesRoute: AccountStudioSalesRoute,
   AccountStudioIndexRoute: AccountStudioIndexRoute,
 }
 

@@ -25,6 +25,10 @@ const dollars = new Intl.NumberFormat('en-AU', {
 
 export const formatPrice = (cents: number) => dollars.format(cents / 100)
 
+const day = new Intl.DateTimeFormat('en-AU', { dateStyle: 'long' })
+
+export const formatDate = (time: number) => day.format(time)
+
 export const onSale: Record<Availability, string> = {
   notForSale: 'Not for sale',
   available: 'For sale',

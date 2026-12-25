@@ -26,13 +26,28 @@ export const availability = v.union(
 export const orderStatus = v.union(
   /** The artwork is held while the buyer pays. */
   v.literal('awaitingPayment'),
+  /** The gallery has the money and the artist has the work to send. */
   v.literal('paid'),
+  v.literal('sent'),
+  /** The artist's share is due, or `paidOutAt` says when it went. */
+  v.literal('arrived'),
   /** The buyer didn't pay in time and the artwork went back on sale. */
   v.literal('expired'),
   v.literal('cancelled'),
-  /** Money arrived too late and the artwork isn't for sale any more. */
+  /** The buyer is owed all of it back, and Stripe hasn't confirmed it yet. */
   v.literal('refundDue'),
+  v.literal('refunded'),
 )
+
+/** Where Stripe says the work should go. */
+export const deliverTo = v.object({
+  name: v.string(),
+  line1: v.string(),
+  line2: v.optional(v.string()),
+  city: v.string(),
+  state: v.string(),
+  postcode: v.string(),
+})
 
 export default defineSchema({
   /** One row for each Google account that has signed in. */
@@ -56,6 +71,10 @@ export default defineSchema({
     hidden: v.boolean(),
     /** Worked out by `syncVisibility`: not hidden, with something to show. */
     onShow: v.boolean(),
+    /** Where their share of a sale goes. Stripe keeps their bank details. */
+    stripeAccountId: v.optional(v.string()),
+    /** Stripe has what it needs to pay them. Their work can't sell before that. */
+    payoutsReady: v.optional(v.boolean()),
   })
     .index('by_user', ['userId'])
     .index('by_slug', ['slug'])
@@ -112,16 +131,39 @@ export default defineSchema({
 
   orders: defineTable({
     artworkId: v.id('artworks'),
+    artistId: v.id('artists'),
     patronId: v.id('patrons'),
     /** The patron's details when they ordered, so later changes can't alter it. */
     buyerName: v.string(),
     buyerEmail: v.string(),
     /** The price when the buyer started, so a later change can't alter it. */
     amountCents: v.number(),
+    /** The gallery's part of that. The artist gets the rest. */
+    galleryCents: v.number(),
     status: orderStatus,
     holdEndsAt: v.number(),
-    paidAt: v.optional(v.number()),
-    /** The payment provider's own id for the payment. */
+    /** Stripe's payment page for this order. */
+    checkout: v.optional(v.object({ id: v.string(), url: v.string() })),
+    /** Stripe's id for the payment. */
     paymentReference: v.optional(v.string()),
-  }).index('by_patron', ['patronId']),
+    /** Unset for a payment that came too late to be a sale. */
+    paidAt: v.optional(v.number()),
+    deliverTo: v.optional(deliverTo),
+    sentAt: v.optional(v.number()),
+    tracking: v.optional(v.string()),
+    /** What the patron says is wrong. Nobody is paid until it's settled. */
+    problem: v.optional(v.string()),
+    /** The patron's bank has questioned the payment. Pauses the payout too. */
+    disputed: v.optional(v.boolean()),
+    arrivedAt: v.optional(v.number()),
+    /** Stripe's id for the artist's share, once it has gone to them. */
+    payoutReference: v.optional(v.string()),
+    paidOutAt: v.optional(v.number()),
+  })
+    .index('by_patron', ['patronId'])
+    .index('by_patron_and_status', ['patronId', 'status'])
+    .index('by_artist', ['artistId'])
+    .index('by_payment', ['paymentReference'])
+    /** Orders the gallery still holds money for, oldest first. */
+    .index('by_standing', ['status', 'paidOutAt', 'paidAt']),
 })

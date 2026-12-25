@@ -60,6 +60,32 @@ Then set these in the Convex dashboard, under the production environment variabl
 - `SITE_URL`: the site's full address, with no slash at the end. Google sign-in fails until it matches, because people are only ever sent back there, so sign-in doesn't work on Vercel's preview addresses. Change it if the site moves to its own domain. Google needs no change, because it sends people to Convex first.
 - `GALLERY_ADMINS`: the Google address that can hide and remove work. Set it before strangers can join.
 
+## Payments
+
+[Stripe](https://docs.stripe.com/connect/separate-charges-and-transfers) takes the payments and pays the artists. The patron pays the gallery on Stripe's page. The gallery keeps the money until the artwork arrives, then sends the artist the price minus its own share. The gallery pays Stripe's fees out of that share, and answers for refunds and disputes.
+
+`awaitingPayment` → `paid` → `sent` → `arrived`, and then the artist is paid.
+
+- An artist has to set up payouts with Stripe before their work can be bought.
+- An artwork that isn't sent within 30 days is refunded. One that was sent counts as arrived after 14 days, unless the patron reports a problem.
+- A reported problem or a bank dispute stops the clock until the gallery settles it, in `/manage` or in Stripe.
+- Once an order has arrived it can only be paid out, and before that it can only be refunded, so its money never goes both ways.
+
+### Set up Stripe
+
+Do this in a [sandbox](https://docs.stripe.com/sandboxes) first, where the money is pretend, and again for real when the gallery opens. Real and sandbox keys are different.
+
+1. [Register the gallery](https://dashboard.stripe.com/connect) for Connect, which is the part of Stripe that pays other people.
+2. Set the gallery's own [payout schedule](https://dashboard.stripe.com/settings/payouts) to manual. Otherwise Stripe sends the money to the gallery's bank before the artists have had their share.
+3. On the [Webhooks](https://dashboard.stripe.com/webhooks) page, create an event destination for **Your account**, with the **Snapshot** payload and the newest API version. The endpoint URL is the address from `npx convex env get CONVEX_SITE_URL`, followed by `/stripe/webhook`. For the live backend that is `https://colorful-stork-59.convex.site/stripe/webhook`. It needs four events: `checkout.session.completed`, `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`.
+4. Put these in Convex, and nowhere else:
+   - `STRIPE_SECRET_KEY`: from the [API keys](https://dashboard.stripe.com/apikeys) page. Artists can set up payouts as soon as it's there.
+   - `STRIPE_WEBHOOK_SECRET`: the signing secret of the destination from step 3.
+   - `GALLERY_CUT_PERCENT`: the gallery's share of each sale, from 0 to 90.
+5. Set `BUYING` to `open`. It does nothing while any of the others, or `SITE_URL`, is missing.
+
+In a sandbox, the card `4242 4242 4242 4242` always pays, with any future date and any code. Buying takes two Google accounts, because nobody can buy their own work.
+
 ## How it fits together
 
 - `convex/schema.ts`: people, artists, patrons, artworks and orders.
@@ -68,7 +94,11 @@ Then set these in the Convex dashboard, under the production environment variabl
 - `convex/collection.ts`: what patrons can do with their details and the work they bought.
 - `convex/studio.ts`: what artists can do with their own page and work.
 - `convex/moderation.ts`: what the gallery can do to anyone's, from `/manage`. It doesn't matter what the gallery's own account has registered as.
-- `convex/orders.ts`: holding an artwork while someone pays, and marking it sold.
+- `convex/orders.ts`: where an order stands, from holding the artwork to the artist being paid. `convex/crons.ts` moves on forgotten ones every hour.
+- `convex/payments.ts`: everything that moves money through Stripe. `convex/http.ts` is where Stripe's own messages come in.
+- `convex/payouts.ts`: an artist setting up how they get paid.
+- `convex/sales.ts`: what artists see and do once a work has sold.
+- `convex/stripe.ts`: the Stripe settings and time limits.
 - `convex/model.ts`: `syncVisibility` is the one place that decides what the public can see.
 - `src/routes`: one file for each page. Everything under `_account` depends on who is signed in: `/account` has a door for each side, `/studio` is for artists and `/collection` for patrons.
 
@@ -76,11 +106,11 @@ A Convex function runs as one transaction, so an artwork can't be sold to two pe
 
 ## Before it opens
 
-- **Payments.** Orders stop just before payment, and nobody can start one until `BUYING` is set to `open`. The provider's page opens from `src/routes/_account/orders/$id.tsx`, and its confirmation calls `orders.markPaid`. Artists also need a way to be paid their share.
-- **Delivery.** Nothing asks the buyer for an address yet.
-- **Limits.** A patron can hold any number of works for 30 minutes without paying, so add a limit before setting `BUYING`.
-- **Handing over.** An artist can see that a work sold, but not yet who bought it.
-- **Rules for artists.** There are no terms of use or privacy page.
-- **Samples.** Delete `convex/samples.ts` and `convex/seed.ts` once real work is in.
+- **Stripe.** Payments have only been tested against a pretend Stripe (`tests/fakeStripe.ts`). Go through a whole sale in a sandbox, and then one real small one.
+- **Emails.** Nobody is told by email that something sold, was sent or was refunded. They see it when they sign in.
+- **Delivery.** Only to Australia, and it's part of the price. Nothing works out postage.
+- **Rules.** There are no terms of use, refund or privacy pages.
+- **Tax.** Nothing adds GST or makes a tax invoice.
+- **Samples.** Delete `convex/samples.ts` and `convex/seed.ts` once real work is in. They can't be bought.
 
 The 2023 Java version is in the history, up to commit 9683beb.

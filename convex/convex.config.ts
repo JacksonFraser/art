@@ -11,8 +11,13 @@ const app = defineApp({
     SITE_URL: v.optional(v.string()),
     /** Google addresses that may hide and remove work, split by commas. */
     GALLERY_ADMINS: v.optional(v.string()),
-    /** Set to `open` to let visitors start an order. Needs payments first. */
+    /** Set to `open` to let patrons buy. Does nothing until the next three are set. */
     BUYING: v.optional(v.literal('open')),
+    STRIPE_SECRET_KEY: v.optional(v.string()),
+    /** Proves that a message to /stripe/webhook came from Stripe. */
+    STRIPE_WEBHOOK_SECRET: v.optional(v.string()),
+    /** The gallery's share of each sale, such as 20. The card fee comes out of it. */
+    GALLERY_CUT_PERCENT: v.optional(v.string()),
   },
 })
 

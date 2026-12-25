@@ -1,12 +1,7 @@
 import { convexQuery } from '@convex-dev/react-query'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import {
-  Link,
-  createFileRoute,
-  notFound,
-  useNavigate,
-} from '@tanstack/react-router'
-import { useMutation } from 'convex/react'
+import { Link, createFileRoute, notFound } from '@tanstack/react-router'
+import { useAction } from 'convex/react'
 import { DetailsForm } from '#/components/account/DetailsForm'
 import { GoogleButton, GoogleProblem } from '#/components/account/SignIn'
 import { useMe } from '#/components/account/useMe'
@@ -42,10 +37,10 @@ export const Route = createFileRoute('/_account/buy/$slug')({
 function Buy() {
   const { slug } = Route.useParams()
   const { data: page } = useSuspenseQuery(artworkCalled(slug))
-  const { data: canBuy } = useSuspenseQuery(buyingIsOpen)
+  const { data: isOpen } = useSuspenseQuery(buyingIsOpen)
   if (!page) return <NotFound />
 
-  const { artwork } = page
+  const { artwork, canBuy } = page
   return (
     <main className="page grid gap-12 pt-10 sm:pt-16 lg:grid-cols-2 lg:gap-24">
       <div>
@@ -65,13 +60,13 @@ function Buy() {
           <SaleStatus artwork={artwork} />
         </p>
 
-        {canBuy && artwork.availability === 'available' ? (
+        {canBuy ? (
           <div className="mt-10">
             <Checkout slug={slug} artistSlug={artwork.artist.slug} />
           </div>
         ) : (
           <p className="mt-6">
-            {canBuy
+            {isOpen
               ? 'It can’t be bought right now.'
               : 'Buying online isn’t open yet.'}{' '}
             <Link to="/artworks" className="text-link">
@@ -92,8 +87,7 @@ function Buy() {
 /** Buying takes a patron, so this first gets whoever is here to be one. */
 function Checkout({ slug, artistSlug }: { slug: string; artistSlug: string }) {
   const me = useMe()
-  const start = useMutation(api.orders.start)
-  const navigate = useNavigate()
+  const checkout = useAction(api.payments.checkout)
   const { busy, problem, submit } = useSubmit()
 
   if (me === undefined) return <p className="text-grey">Opening…</p>
@@ -135,16 +129,17 @@ function Checkout({ slug, artistSlug }: { slug: string; artistSlug: string }) {
         className="button justify-self-start"
         onClick={() =>
           submit(async () => {
-            const id = await start({ slug })
-            await navigate({ to: '/orders/$id', params: { id } })
+            window.location.assign(await checkout({ slug }))
           })
         }
       >
-        Continue to payment
+        {busy ? 'Opening…' : 'Continue to payment'}
       </button>
-      <p className="text-sm text-grey">
-        It’s held for you for 30 minutes while you pay.
-      </p>
+      <ul className="grid gap-2 text-grey">
+        <li>It’s held for you for 30 minutes while you pay.</li>
+        <li>The price includes delivery to an address in Australia.</li>
+        <li>The gallery only pays the artist once it has arrived.</li>
+      </ul>
     </div>
   )
 }

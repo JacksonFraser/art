@@ -143,7 +143,7 @@ export function WorkForm({
         hint={
           priceIsFixed
             ? 'The price is fixed once someone has bought or is buying it.'
-            : 'Leave it empty if it isn’t for sale.'
+            : 'What the buyer pays, delivery within Australia included. Leave it empty if it isn’t for sale.'
         }
       />
       <Field

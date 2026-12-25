@@ -2,7 +2,8 @@ import { ConvexError, v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import { requireAdmin } from './access'
 import { artworksBy, syncVisibility } from './model'
-import { availability } from './schema'
+import { giveBack, stillHolding } from './orders'
+import { availability, orderStatus } from './schema'
 import { deleteWork } from './studio'
 
 /** What the gallery can do to anyone's page or work. */
@@ -110,6 +111,80 @@ export const removeArtist = mutation({
       await deleteWork(ctx, artwork)
     }
     await ctx.db.delete(id)
+    return null
+  },
+})
+
+/** Orders the gallery is still holding money for, trouble first. */
+export const openOrders = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      id: v.id('orders'),
+      status: orderStatus,
+      title: v.string(),
+      artist: v.string(),
+      buyer: v.object({ name: v.string(), email: v.string() }),
+      amountCents: v.number(),
+      paidAt: v.optional(v.number()),
+      problem: v.optional(v.string()),
+      disputed: v.boolean(),
+    }),
+  ),
+  handler: async (ctx) => {
+    await requireAdmin(ctx)
+    const orders = (
+      await Promise.all(
+        (['paid', 'sent', 'arrived', 'refundDue'] as const).map((status) =>
+          stillHolding(ctx, status),
+        ),
+      )
+    ).flat()
+    const trouble = (order: (typeof orders)[number]) =>
+      Number(Boolean(order.problem || order.disputed))
+    orders.sort((a, b) => trouble(b) - trouble(a))
+
+    return await Promise.all(
+      orders.map(async (order) => {
+        const [artwork, artist] = await Promise.all([
+          ctx.db.get(order.artworkId),
+          ctx.db.get(order.artistId),
+        ])
+        return {
+          id: order._id,
+          status: order.status,
+          title: artwork?.title ?? 'An artwork that’s no longer here',
+          artist: artist?.name ?? 'An artist who’s no longer here',
+          buyer: { name: order.buyerName, email: order.buyerEmail },
+          amountCents: order.amountCents,
+          paidAt: order.paidAt,
+          problem: order.problem,
+          disputed: order.disputed ?? false,
+        }
+      }),
+    )
+  },
+})
+
+export const refundOrder = mutation({
+  args: { id: v.id('orders') },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    await requireAdmin(ctx)
+    const order = await ctx.db.get(id)
+    if (!order) throw new ConvexError('No such order.')
+    await giveBack(ctx, order)
+    return null
+  },
+})
+
+/** Settled between them, so the order carries on where it left off. */
+export const clearProblem = mutation({
+  args: { id: v.id('orders') },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    await requireAdmin(ctx)
+    await ctx.db.patch(id, { problem: undefined })
     return null
   },
 })

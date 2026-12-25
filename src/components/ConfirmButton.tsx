@@ -5,12 +5,18 @@ export function ConfirmButton({
   label,
   question,
   confirm,
+  keep = 'Keep',
+  prominent,
   disabled,
   onConfirm,
 }: {
   label: string
   question: string
   confirm: string
+  /** What the way out says. */
+  keep?: string
+  /** For the one thing the page is asking for. */
+  prominent?: boolean
   disabled?: boolean
   onConfirm: () => void
 }) {
@@ -21,7 +27,7 @@ export function ConfirmButton({
         type="button"
         disabled={disabled}
         onClick={() => setAsking(true)}
-        className="text-link cursor-pointer"
+        className={prominent ? 'button' : 'text-link cursor-pointer'}
       >
         {label}
       </button>
@@ -36,7 +42,7 @@ export function ConfirmButton({
         onClick={() => setAsking(false)}
         className="text-link cursor-pointer"
       >
-        Keep
+        {keep}
       </button>
       <button
         type="button"

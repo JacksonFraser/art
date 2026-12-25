@@ -1,8 +1,12 @@
 import { registerGoogleOauth } from '@convex-dev/auth/components/google/test'
 import { registerCore, sessionIdentity } from '@convex-dev/auth/test'
 import { convexTest } from 'convex-test'
+import Stripe from 'stripe'
+import { vi } from 'vitest'
 import { api, components, internal } from '../convex/_generated/api'
+import type { Id } from '../convex/_generated/dataModel'
 import schema from '../convex/schema'
+import { fakeStripe } from './fakeStripe'
 
 const modules = import.meta.glob('../convex/**/*.{ts,js}')
 
@@ -64,3 +68,66 @@ export async function artist(t: Gallery, email: string, name: string) {
   await person.mutation(api.studio.saveProfile, { name, bio: 'Paints.' })
   return person
 }
+
+const WEBHOOK_SECRET = 'whsec_pretend'
+
+/** Open for business, with a pretend Stripe answering. Needs fake timers. */
+export function openForBusiness() {
+  vi.stubEnv('BUYING', 'open')
+  vi.stubEnv('SITE_URL', 'https://art.example.com')
+  vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_pretend')
+  vi.stubEnv('STRIPE_WEBHOOK_SECRET', WEBHOOK_SECRET)
+  vi.stubEnv('GALLERY_CUT_PERCENT', '20')
+  const stripe = fakeStripe()
+  vi.stubGlobal('fetch', stripe.fetch)
+  return stripe
+}
+
+/** Let the sample artists sell, as if Stripe had checked them. */
+export async function payable(t: Gallery) {
+  await t.run(async (ctx) => {
+    for (const { _id } of await ctx.db.query('artists').collect()) {
+      await ctx.db.patch(_id, { payoutsReady: true })
+    }
+  })
+  return t
+}
+
+/** Start an order and say which one it is. */
+export async function buy(who: Person, slug: string) {
+  const url = await who.action(api.payments.checkout, { slug })
+  const sessionId = url.split('/').at(-1)!
+  const orderId = await who.run(async (ctx) => {
+    const orders = await ctx.db.query('orders').collect()
+    return orders.find(({ checkout }) => checkout?.id === sessionId)!._id
+  })
+  return { orderId, sessionId }
+}
+
+/** Deliver a message to the gallery, signed the way Stripe signs them. */
+export async function tell(
+  t: Gallery,
+  type: string,
+  object: unknown,
+  secret = WEBHOOK_SECRET,
+) {
+  const payload = JSON.stringify({ id: 'evt_1', object: 'event', type, data: { object } })
+  const signature = await new Stripe('sk_test_pretend').webhooks.generateTestHeaderStringAsync(
+    { payload, secret, cryptoProvider: Stripe.createSubtleCryptoProvider() },
+  )
+  const { status } = await t.fetch('/stripe/webhook', {
+    method: 'POST',
+    body: payload,
+    headers: { 'stripe-signature': signature },
+  })
+  return status
+}
+
+/** Let whatever was scheduled for right now run. */
+export async function soon(t: Gallery) {
+  vi.advanceTimersByTime(1)
+  await t.finishInProgressScheduledFunctions()
+}
+
+export const order = (t: Gallery, orderId: Id<'orders'>) =>
+  t.run(async (ctx) => (await ctx.db.get(orderId))!)

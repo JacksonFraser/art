@@ -10,8 +10,11 @@ export const Route = createFileRoute('/_account/collection/')({
 
 const standing = {
   awaitingPayment: 'Held for you, not paid yet',
-  paid: 'Yours',
+  paid: 'Yours, not sent yet',
+  sent: 'On its way to you',
+  arrived: 'Yours',
   refundDue: 'Refund on its way',
+  refunded: 'Refunded',
   expired: '',
   cancelled: '',
 }

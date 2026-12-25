@@ -7,11 +7,12 @@ import { GoogleButton } from '#/components/account/SignIn'
 import { useMe } from '#/components/account/useMe'
 import { ConfirmButton } from '#/components/ConfirmButton'
 import { Problem } from '#/components/Field'
-import { onSale, pageTitle } from '#/lib/gallery'
+import { formatDate, formatPrice, onSale, pageTitle } from '#/lib/gallery'
 import { useSubmit } from '#/lib/submit'
 import { api } from '#convex/_generated/api'
 
 type Artist = FunctionReturnType<typeof api.moderation.everyone>[number]
+type OpenOrder = FunctionReturnType<typeof api.moderation.openOrders>[number]
 
 export const Route = createFileRoute('/_account/manage')({
   head: () => ({ meta: [{ title: pageTitle('Manage the gallery') }] }),
@@ -34,8 +35,106 @@ function Manage() {
   }
   return (
     <AccountPage me={me}>
-      {me.isAdmin ? <Artists /> : <p>Only the gallery can open this page.</p>}
+      {me.isAdmin ? (
+        <>
+          <h1 className="text-4xl leading-none sm:text-6xl">
+            Manage the gallery
+          </h1>
+          <Orders />
+          <Artists />
+        </>
+      ) : (
+        <p>Only the gallery can open this page.</p>
+      )}
     </AccountPage>
+  )
+}
+
+function Orders() {
+  const orders = useQuery(api.moderation.openOrders)
+  if (!orders?.length) return null
+  const held = orders.reduce((sum, order) => sum + order.amountCents, 0)
+
+  return (
+    <section className="mt-12">
+      <h2 className="text-3xl">Orders</h2>
+      <p className="mt-4 max-w-prose text-lg">
+        The gallery holds the money for each of these until it arrives. Leave at
+        least {formatPrice(held)} in Stripe to pay the artists or refund the
+        buyers.
+      </p>
+      <ul className="mt-8">
+        {orders.map((order) => (
+          <OrderRow key={order.id} order={order} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+const standing: Partial<Record<OpenOrder['status'], string>> = {
+  paid: 'Not sent yet',
+  sent: 'On its way',
+  arrived: 'Arrived, artist not paid yet',
+  refundDue: 'Refund on its way',
+}
+
+function OrderRow({ order }: { order: OpenOrder }) {
+  const refund = useMutation(api.moderation.refundOrder)
+  const clearProblem = useMutation(api.moderation.clearProblem)
+  const { busy, problem, submit } = useSubmit()
+  const { id, status, buyer } = order
+  const canRefund = (status === 'paid' || status === 'sent') && !order.disputed
+
+  return (
+    <li className="grid gap-2 border-t border-hairline py-6">
+      <h3 className="text-xl font-medium">
+        {order.title} by {order.artist}
+      </h3>
+      <p>
+        {standing[status]}, {formatPrice(order.amountCents)}
+        {order.paidAt && `, paid on ${formatDate(order.paidAt)}`}
+      </p>
+      <p className="text-grey">
+        {buyer.name},{' '}
+        <a href={`mailto:${buyer.email}`} className="text-link">
+          {buyer.email}
+        </a>
+      </p>
+      {order.disputed && (
+        <p className="border border-black p-4">
+          The buyer’s bank has questioned this payment. Answer it in Stripe.
+          Nobody is paid until it’s decided.
+        </p>
+      )}
+      {order.problem && (
+        <p className="border border-black p-4">
+          The buyer says: “{order.problem}”
+        </p>
+      )}
+      <div className="flex flex-wrap gap-x-6">
+        {order.problem && canRefund && (
+          <ConfirmButton
+            label="It’s settled"
+            question="The order carries on, and the artist gets paid once it has arrived."
+            confirm="Carry on"
+            keep="Not yet"
+            disabled={busy}
+            onConfirm={() => submit(() => clearProblem({ id }))}
+          />
+        )}
+        {canRefund && (
+          <ConfirmButton
+            label="Refund"
+            question={`Give ${buyer.name} back ${formatPrice(order.amountCents)}? This can’t be undone.`}
+            confirm="Refund it"
+            disabled={busy}
+            onConfirm={() => submit(() => refund({ id }))}
+          />
+        )}
+      </div>
+      <Problem>{problem}</Problem>
+    </li>
   )
 }
 
@@ -44,9 +143,9 @@ function Artists() {
   if (!artists) return null
 
   return (
-    <>
-      <h1 className="text-4xl leading-none sm:text-6xl">Manage the gallery</h1>
-      <p className="mt-6 max-w-prose text-lg">
+    <section className="mt-12">
+      <h2 className="text-3xl">Artists</h2>
+      <p className="mt-4 max-w-prose text-lg">
         Hiding can be undone, and a hidden artist can’t put anything back up.
         Removing is for good, though the same person could join again.
       </p>
@@ -55,7 +154,7 @@ function Artists() {
           <ArtistRow key={artist.id} artist={artist} />
         ))}
       </ul>
-    </>
+    </section>
   )
 }
 
@@ -68,7 +167,7 @@ function ArtistRow({ artist }: { artist: Artist }) {
   return (
     <li className="border-t border-hairline py-10">
       <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
-        <h2 className="text-2xl">
+        <h3 className="text-2xl font-medium">
           {hidden ? (
             <span className="text-grey">{artist.name} (hidden)</span>
           ) : (
@@ -80,7 +179,7 @@ function ArtistRow({ artist }: { artist: Artist }) {
               {artist.name}
             </Link>
           )}
-        </h2>
+        </h3>
         {artist.email && <span className="text-grey">{artist.email}</span>}
         <span className="flex flex-wrap gap-x-6 sm:ml-auto">
           <button

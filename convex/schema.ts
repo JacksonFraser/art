@@ -41,6 +41,10 @@ export default defineSchema({
     email: v.optional(v.string()),
   }),
 
+  /**
+   * An account is an artist or a patron, never both. Whichever of these two
+   * tables has a row for it says which, and `access.ts` keeps it to one.
+   */
   artists: defineTable({
     /** Unset for the invented sample artists, who can't sign in. */
     userId: v.optional(v.id('users')),
@@ -56,6 +60,13 @@ export default defineSchema({
     .index('by_user', ['userId'])
     .index('by_slug', ['slug'])
     .index('by_on_show', ['onShow', 'name']),
+
+  patrons: defineTable({
+    userId: v.id('users'),
+    name: v.string(),
+    /** Where to write about an order. Starts as the Google address. */
+    email: v.string(),
+  }).index('by_user', ['userId']),
 
   artworks: defineTable({
     artistId: v.id('artists'),
@@ -101,6 +112,8 @@ export default defineSchema({
 
   orders: defineTable({
     artworkId: v.id('artworks'),
+    patronId: v.id('patrons'),
+    /** The patron's details when they ordered, so later changes can't alter it. */
     buyerName: v.string(),
     buyerEmail: v.string(),
     /** The price when the buyer started, so a later change can't alter it. */
@@ -110,5 +123,5 @@ export default defineSchema({
     paidAt: v.optional(v.number()),
     /** The payment provider's own id for the payment. */
     paymentReference: v.optional(v.string()),
-  }),
+  }).index('by_patron', ['patronId']),
 })

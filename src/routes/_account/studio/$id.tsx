@@ -6,7 +6,7 @@ import { WorkForm } from '#/components/studio/WorkForm'
 import { useSubmit } from '#/lib/submit'
 import { api } from '#convex/_generated/api'
 
-export const Route = createFileRoute('/studio/$id')({ component: EditWork })
+export const Route = createFileRoute('/_account/studio/$id')({ component: EditWork })
 
 function EditWork() {
   const { id } = Route.useParams()

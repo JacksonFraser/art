@@ -1,27 +1,13 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useQuery } from 'convex/react'
-import { ProfileForm } from '#/components/studio/ProfileForm'
 import { formatPrice, onSale } from '#/lib/gallery'
 import { api } from '#convex/_generated/api'
 
-export const Route = createFileRoute('/studio/')({ component: YourWork })
+export const Route = createFileRoute('/_account/studio/')({ component: YourWork })
 
 function YourWork() {
-  const me = useQuery(api.studio.me)
   const works = useQuery(api.studio.myWork)
-  if (!me || !works) return null
-
-  if (!me.artist) {
-    return (
-      <>
-        <h1 className="text-4xl leading-none sm:text-6xl">First, who are you?</h1>
-        <p className="mt-6 max-w-prose text-lg">
-          This becomes your page in the gallery. You can change it later.
-        </p>
-        <ProfileForm />
-      </>
-    )
-  }
+  if (!works) return null
 
   return (
     <>

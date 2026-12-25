@@ -1,30 +1,23 @@
-import { convexQuery } from '@convex-dev/react-query'
-import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute, notFound } from '@tanstack/react-router'
-import { useMutation } from 'convex/react'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { useMutation, useQuery } from 'convex/react'
+import type { FunctionReturnType } from 'convex/server'
 import { useEffect, useState } from 'react'
+import { AccountPage } from '#/components/account/AccountPage'
+import { Opening } from '#/components/account/Opening'
+import { GoogleButton, GoogleProblem } from '#/components/account/SignIn'
+import { useMe } from '#/components/account/useMe'
 import { Problem } from '#/components/Field'
 import { NotFound } from '#/components/NotFound'
 import { formatPrice, pageTitle } from '#/lib/gallery'
 import { useSubmit } from '#/lib/submit'
 import { api } from '#convex/_generated/api'
 
-const orderCalled = (orderId: string) => convexQuery(api.orders.get, { orderId })
+type OrderDetails = NonNullable<FunctionReturnType<typeof api.orders.get>>
 
-export const Route = createFileRoute('/orders/$id')({
-  loader: async ({ context, params }) => {
-    const order = await context.queryClient.ensureQueryData(
-      orderCalled(params.id),
-    )
-    if (!order) throw notFound()
-  },
-  head: () => ({
-    meta: [
-      { title: pageTitle('Your order') },
-      { name: 'robots', content: 'noindex' },
-    ],
-  }),
-  component: Order,
+/** Only the patron who made the order can open it. */
+export const Route = createFileRoute('/_account/orders/$id')({
+  head: () => ({ meta: [{ title: pageTitle('Your order') }] }),
+  component: OrderPage,
 })
 
 const headings = {
@@ -43,16 +36,35 @@ const explanations = {
     'Your payment arrived after the time ran out, and the artwork had already gone. You’ll get all of it back.',
 }
 
-function Order() {
+function OrderPage() {
   const { id } = Route.useParams()
-  const { data: order } = useSuspenseQuery(orderCalled(id))
+  const me = useMe()
+  const order = useQuery(api.orders.get, me ? { orderId: id } : 'skip')
+  if (me === null) {
+    return (
+      <main className="page pt-10 sm:pt-16">
+        <h1 className="mb-10 text-4xl leading-none sm:text-6xl">Your order</h1>
+        <GoogleButton returnTo={`/orders/${encodeURIComponent(id)}`} />
+        <GoogleProblem />
+      </main>
+    )
+  }
+  if (!me || order === undefined) return <Opening />
+  if (!order) return <NotFound />
+  return (
+    <AccountPage me={me}>
+      <Order order={order} />
+    </AccountPage>
+  )
+}
+
+function Order({ order }: { order: OrderDetails }) {
   const cancel = useMutation(api.orders.cancel)
   const { busy, problem, submit } = useSubmit()
-  if (!order) return <NotFound />
 
   const { status, artwork } = order
   return (
-    <main className="page pt-10 sm:pt-16">
+    <>
       <h1 className="text-4xl leading-none sm:text-6xl">{headings[status]}</h1>
       <p className="mt-6 text-lg">
         {artwork && (
@@ -87,7 +99,7 @@ function Order() {
       ) : (
         <p className="mt-6 max-w-prose text-lg">{explanations[status]}</p>
       )}
-    </main>
+    </>
   )
 }
 

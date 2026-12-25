@@ -62,21 +62,24 @@ Then set these in the Convex dashboard, under the production environment variabl
 
 ## How it fits together
 
-- `convex/schema.ts`: people, artists, artworks and orders.
+- `convex/schema.ts`: people, artists, patrons, artworks and orders.
 - `convex/artworks.ts`, `convex/artists.ts`: what the public pages can read.
+- `convex/access.ts`: who is asking. An account is an artist or a patron, never both: an artist only sells and a patron only buys. The first page someone saves decides it.
+- `convex/collection.ts`: what patrons can do with their details and the work they bought.
 - `convex/studio.ts`: what artists can do with their own page and work.
-- `convex/moderation.ts`: what the gallery can do to anyone's.
+- `convex/moderation.ts`: what the gallery can do to anyone's, from `/manage`. It works whichever side the gallery's own account is on.
 - `convex/orders.ts`: holding an artwork while someone pays, and marking it sold.
 - `convex/model.ts`: `syncVisibility` is the one place that decides what the public can see.
-- `src/routes`: one file for each page. Everything under `studio` needs a signed-in person.
+- `src/routes`: one file for each page. Everything under `_account` depends on who is signed in: `/account` has a door for each side, `/studio` is for artists and `/collection` for patrons.
 
 A Convex function runs as one transaction, so an artwork can't be sold to two people. That covers what the 2023 version planned separate services and Kafka messages for.
 
 ## Before it opens
 
-- **Payments.** Orders stop just before payment, and nobody can start one until `BUYING` is set to `open`. The provider's page opens from `src/routes/orders/$id.tsx`, and its confirmation calls `orders.markPaid`. Artists also need a way to be paid their share.
+- **Payments.** Orders stop just before payment, and nobody can start one until `BUYING` is set to `open`. The provider's page opens from `src/routes/_account/orders/$id.tsx`, and its confirmation calls `orders.markPaid`. Artists also need a way to be paid their share.
 - **Delivery.** Nothing asks the buyer for an address yet.
-- **Limits.** Anyone can hold a work for 30 minutes without paying, so add a limit for each visitor before setting `BUYING`.
+- **Limits.** A patron can hold any number of works for 30 minutes without paying, so add a limit before setting `BUYING`.
+- **Handing over.** An artist can see that a work sold, but not yet who bought it.
 - **Rules for artists.** There are no terms of use or privacy page.
 - **Samples.** Delete `convex/samples.ts` and `convex/seed.ts` once real work is in.
 

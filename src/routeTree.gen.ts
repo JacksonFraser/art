@@ -10,28 +10,52 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as StudioRouteRouteImport } from './routes/studio/route'
+import { Route as AccountRouteRouteImport } from './routes/_account/route'
+import { Route as AccountAccountRouteImport } from './routes/_account/account'
+import { Route as AccountCollectionRouteRouteImport } from './routes/_account/collection/route'
+import { Route as AccountManageRouteImport } from './routes/_account/manage'
+import { Route as AccountStudioRouteRouteImport } from './routes/_account/studio/route'
 import { Route as ArtistsIndexRouteImport } from './routes/artists/index'
 import { Route as ArtistsSlugRouteImport } from './routes/artists/$slug'
 import { Route as ArtworksIndexRouteImport } from './routes/artworks/index'
 import { Route as ArtworksSlugRouteImport } from './routes/artworks/$slug'
-import { Route as BuySlugRouteImport } from './routes/buy/$slug'
-import { Route as OrdersIdRouteImport } from './routes/orders/$id'
-import { Route as StudioIndexRouteImport } from './routes/studio/index'
-import { Route as StudioIdRouteImport } from './routes/studio/$id'
-import { Route as StudioManageRouteImport } from './routes/studio/manage'
-import { Route as StudioNewRouteImport } from './routes/studio/new'
-import { Route as StudioProfileRouteImport } from './routes/studio/profile'
+import { Route as AccountBuySlugRouteImport } from './routes/_account/buy/$slug'
+import { Route as AccountCollectionIndexRouteImport } from './routes/_account/collection/index'
+import { Route as AccountCollectionDetailsRouteImport } from './routes/_account/collection/details'
+import { Route as AccountOrdersIdRouteImport } from './routes/_account/orders/$id'
+import { Route as AccountStudioIndexRouteImport } from './routes/_account/studio/index'
+import { Route as AccountStudioIdRouteImport } from './routes/_account/studio/$id'
+import { Route as AccountStudioNewRouteImport } from './routes/_account/studio/new'
+import { Route as AccountStudioProfileRouteImport } from './routes/_account/studio/profile'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StudioRouteRoute = StudioRouteRouteImport.update({
+const AccountRouteRoute = AccountRouteRouteImport.update({
+  id: '/_account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountAccountRoute = AccountAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AccountRouteRoute,
+} as any)
+const AccountCollectionRouteRoute = AccountCollectionRouteRouteImport.update({
+  id: '/collection',
+  path: '/collection',
+  getParentRoute: () => AccountRouteRoute,
+} as any)
+const AccountManageRoute = AccountManageRouteImport.update({
+  id: '/manage',
+  path: '/manage',
+  getParentRoute: () => AccountRouteRoute,
+} as any)
+const AccountStudioRouteRoute = AccountStudioRouteRouteImport.update({
   id: '/studio',
   path: '/studio',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AccountRouteRoute,
 } as any)
 const ArtistsIndexRoute = ArtistsIndexRouteImport.update({
   id: '/artists/',
@@ -53,141 +77,169 @@ const ArtworksSlugRoute = ArtworksSlugRouteImport.update({
   path: '/artworks/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BuySlugRoute = BuySlugRouteImport.update({
+const AccountBuySlugRoute = AccountBuySlugRouteImport.update({
   id: '/buy/$slug',
   path: '/buy/$slug',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AccountRouteRoute,
 } as any)
-const OrdersIdRoute = OrdersIdRouteImport.update({
-  id: '/orders/$id',
-  path: '/orders/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StudioIndexRoute = StudioIndexRouteImport.update({
+const AccountCollectionIndexRoute = AccountCollectionIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => StudioRouteRoute,
+  getParentRoute: () => AccountCollectionRouteRoute,
 } as any)
-const StudioIdRoute = StudioIdRouteImport.update({
+const AccountCollectionDetailsRoute =
+  AccountCollectionDetailsRouteImport.update({
+    id: '/details',
+    path: '/details',
+    getParentRoute: () => AccountCollectionRouteRoute,
+  } as any)
+const AccountOrdersIdRoute = AccountOrdersIdRouteImport.update({
+  id: '/orders/$id',
+  path: '/orders/$id',
+  getParentRoute: () => AccountRouteRoute,
+} as any)
+const AccountStudioIndexRoute = AccountStudioIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AccountStudioRouteRoute,
+} as any)
+const AccountStudioIdRoute = AccountStudioIdRouteImport.update({
   id: '/$id',
   path: '/$id',
-  getParentRoute: () => StudioRouteRoute,
+  getParentRoute: () => AccountStudioRouteRoute,
 } as any)
-const StudioManageRoute = StudioManageRouteImport.update({
-  id: '/manage',
-  path: '/manage',
-  getParentRoute: () => StudioRouteRoute,
-} as any)
-const StudioNewRoute = StudioNewRouteImport.update({
+const AccountStudioNewRoute = AccountStudioNewRouteImport.update({
   id: '/new',
   path: '/new',
-  getParentRoute: () => StudioRouteRoute,
+  getParentRoute: () => AccountStudioRouteRoute,
 } as any)
-const StudioProfileRoute = StudioProfileRouteImport.update({
+const AccountStudioProfileRoute = AccountStudioProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
-  getParentRoute: () => StudioRouteRoute,
+  getParentRoute: () => AccountStudioRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/studio': typeof StudioRouteRouteWithChildren
+  '/collection': typeof AccountCollectionRouteRouteWithChildren
+  '/studio': typeof AccountStudioRouteRouteWithChildren
+  '/account': typeof AccountAccountRoute
+  '/manage': typeof AccountManageRoute
   '/artists/$slug': typeof ArtistsSlugRoute
   '/artworks/$slug': typeof ArtworksSlugRoute
-  '/buy/$slug': typeof BuySlugRoute
-  '/orders/$id': typeof OrdersIdRoute
-  '/studio/$id': typeof StudioIdRoute
-  '/studio/manage': typeof StudioManageRoute
-  '/studio/new': typeof StudioNewRoute
-  '/studio/profile': typeof StudioProfileRoute
   '/artists/': typeof ArtistsIndexRoute
   '/artworks/': typeof ArtworksIndexRoute
-  '/studio/': typeof StudioIndexRoute
+  '/buy/$slug': typeof AccountBuySlugRoute
+  '/collection/details': typeof AccountCollectionDetailsRoute
+  '/orders/$id': typeof AccountOrdersIdRoute
+  '/studio/$id': typeof AccountStudioIdRoute
+  '/studio/new': typeof AccountStudioNewRoute
+  '/studio/profile': typeof AccountStudioProfileRoute
+  '/collection/': typeof AccountCollectionIndexRoute
+  '/studio/': typeof AccountStudioIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountAccountRoute
+  '/manage': typeof AccountManageRoute
   '/artists/$slug': typeof ArtistsSlugRoute
   '/artworks/$slug': typeof ArtworksSlugRoute
-  '/buy/$slug': typeof BuySlugRoute
-  '/orders/$id': typeof OrdersIdRoute
-  '/studio/$id': typeof StudioIdRoute
-  '/studio/manage': typeof StudioManageRoute
-  '/studio/new': typeof StudioNewRoute
-  '/studio/profile': typeof StudioProfileRoute
   '/artists': typeof ArtistsIndexRoute
   '/artworks': typeof ArtworksIndexRoute
-  '/studio': typeof StudioIndexRoute
+  '/buy/$slug': typeof AccountBuySlugRoute
+  '/collection/details': typeof AccountCollectionDetailsRoute
+  '/orders/$id': typeof AccountOrdersIdRoute
+  '/studio/$id': typeof AccountStudioIdRoute
+  '/studio/new': typeof AccountStudioNewRoute
+  '/studio/profile': typeof AccountStudioProfileRoute
+  '/collection': typeof AccountCollectionIndexRoute
+  '/studio': typeof AccountStudioIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/studio': typeof StudioRouteRouteWithChildren
+  '/_account': typeof AccountRouteRouteWithChildren
+  '/_account/collection': typeof AccountCollectionRouteRouteWithChildren
+  '/_account/studio': typeof AccountStudioRouteRouteWithChildren
+  '/_account/account': typeof AccountAccountRoute
+  '/_account/manage': typeof AccountManageRoute
   '/artists/$slug': typeof ArtistsSlugRoute
   '/artworks/$slug': typeof ArtworksSlugRoute
-  '/buy/$slug': typeof BuySlugRoute
-  '/orders/$id': typeof OrdersIdRoute
-  '/studio/$id': typeof StudioIdRoute
-  '/studio/manage': typeof StudioManageRoute
-  '/studio/new': typeof StudioNewRoute
-  '/studio/profile': typeof StudioProfileRoute
   '/artists/': typeof ArtistsIndexRoute
   '/artworks/': typeof ArtworksIndexRoute
-  '/studio/': typeof StudioIndexRoute
+  '/_account/buy/$slug': typeof AccountBuySlugRoute
+  '/_account/collection/details': typeof AccountCollectionDetailsRoute
+  '/_account/orders/$id': typeof AccountOrdersIdRoute
+  '/_account/studio/$id': typeof AccountStudioIdRoute
+  '/_account/studio/new': typeof AccountStudioNewRoute
+  '/_account/studio/profile': typeof AccountStudioProfileRoute
+  '/_account/collection/': typeof AccountCollectionIndexRoute
+  '/_account/studio/': typeof AccountStudioIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/collection'
     | '/studio'
+    | '/account'
+    | '/manage'
     | '/artists/$slug'
     | '/artworks/$slug'
-    | '/buy/$slug'
-    | '/orders/$id'
-    | '/studio/$id'
-    | '/studio/manage'
-    | '/studio/new'
-    | '/studio/profile'
     | '/artists/'
     | '/artworks/'
+    | '/buy/$slug'
+    | '/collection/details'
+    | '/orders/$id'
+    | '/studio/$id'
+    | '/studio/new'
+    | '/studio/profile'
+    | '/collection/'
     | '/studio/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
+    | '/manage'
     | '/artists/$slug'
     | '/artworks/$slug'
-    | '/buy/$slug'
-    | '/orders/$id'
-    | '/studio/$id'
-    | '/studio/manage'
-    | '/studio/new'
-    | '/studio/profile'
     | '/artists'
     | '/artworks'
+    | '/buy/$slug'
+    | '/collection/details'
+    | '/orders/$id'
+    | '/studio/$id'
+    | '/studio/new'
+    | '/studio/profile'
+    | '/collection'
     | '/studio'
   id:
     | '__root__'
     | '/'
-    | '/studio'
+    | '/_account'
+    | '/_account/collection'
+    | '/_account/studio'
+    | '/_account/account'
+    | '/_account/manage'
     | '/artists/$slug'
     | '/artworks/$slug'
-    | '/buy/$slug'
-    | '/orders/$id'
-    | '/studio/$id'
-    | '/studio/manage'
-    | '/studio/new'
-    | '/studio/profile'
     | '/artists/'
     | '/artworks/'
-    | '/studio/'
+    | '/_account/buy/$slug'
+    | '/_account/collection/details'
+    | '/_account/orders/$id'
+    | '/_account/studio/$id'
+    | '/_account/studio/new'
+    | '/_account/studio/profile'
+    | '/_account/collection/'
+    | '/_account/studio/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  StudioRouteRoute: typeof StudioRouteRouteWithChildren
+  AccountRouteRoute: typeof AccountRouteRouteWithChildren
   ArtistsSlugRoute: typeof ArtistsSlugRoute
   ArtworksSlugRoute: typeof ArtworksSlugRoute
-  BuySlugRoute: typeof BuySlugRoute
-  OrdersIdRoute: typeof OrdersIdRoute
   ArtistsIndexRoute: typeof ArtistsIndexRoute
   ArtworksIndexRoute: typeof ArtworksIndexRoute
 }
@@ -201,12 +253,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/studio': {
-      id: '/studio'
+    '/_account': {
+      id: '/_account'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AccountRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_account/account': {
+      id: '/_account/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountAccountRouteImport
+      parentRoute: typeof AccountRouteRoute
+    }
+    '/_account/collection': {
+      id: '/_account/collection'
+      path: '/collection'
+      fullPath: '/collection'
+      preLoaderRoute: typeof AccountCollectionRouteRouteImport
+      parentRoute: typeof AccountRouteRoute
+    }
+    '/_account/manage': {
+      id: '/_account/manage'
+      path: '/manage'
+      fullPath: '/manage'
+      preLoaderRoute: typeof AccountManageRouteImport
+      parentRoute: typeof AccountRouteRoute
+    }
+    '/_account/studio': {
+      id: '/_account/studio'
       path: '/studio'
       fullPath: '/studio'
-      preLoaderRoute: typeof StudioRouteRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AccountStudioRouteRouteImport
+      parentRoute: typeof AccountRouteRoute
     }
     '/artists/': {
       id: '/artists/'
@@ -236,85 +316,125 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArtworksSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/buy/$slug': {
-      id: '/buy/$slug'
+    '/_account/buy/$slug': {
+      id: '/_account/buy/$slug'
       path: '/buy/$slug'
       fullPath: '/buy/$slug'
-      preLoaderRoute: typeof BuySlugRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AccountBuySlugRouteImport
+      parentRoute: typeof AccountRouteRoute
     }
-    '/orders/$id': {
-      id: '/orders/$id'
+    '/_account/collection/': {
+      id: '/_account/collection/'
+      path: '/'
+      fullPath: '/collection/'
+      preLoaderRoute: typeof AccountCollectionIndexRouteImport
+      parentRoute: typeof AccountCollectionRouteRoute
+    }
+    '/_account/collection/details': {
+      id: '/_account/collection/details'
+      path: '/details'
+      fullPath: '/collection/details'
+      preLoaderRoute: typeof AccountCollectionDetailsRouteImport
+      parentRoute: typeof AccountCollectionRouteRoute
+    }
+    '/_account/orders/$id': {
+      id: '/_account/orders/$id'
       path: '/orders/$id'
       fullPath: '/orders/$id'
-      preLoaderRoute: typeof OrdersIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AccountOrdersIdRouteImport
+      parentRoute: typeof AccountRouteRoute
     }
-    '/studio/': {
-      id: '/studio/'
+    '/_account/studio/': {
+      id: '/_account/studio/'
       path: '/'
       fullPath: '/studio/'
-      preLoaderRoute: typeof StudioIndexRouteImport
-      parentRoute: typeof StudioRouteRoute
+      preLoaderRoute: typeof AccountStudioIndexRouteImport
+      parentRoute: typeof AccountStudioRouteRoute
     }
-    '/studio/$id': {
-      id: '/studio/$id'
+    '/_account/studio/$id': {
+      id: '/_account/studio/$id'
       path: '/$id'
       fullPath: '/studio/$id'
-      preLoaderRoute: typeof StudioIdRouteImport
-      parentRoute: typeof StudioRouteRoute
+      preLoaderRoute: typeof AccountStudioIdRouteImport
+      parentRoute: typeof AccountStudioRouteRoute
     }
-    '/studio/manage': {
-      id: '/studio/manage'
-      path: '/manage'
-      fullPath: '/studio/manage'
-      preLoaderRoute: typeof StudioManageRouteImport
-      parentRoute: typeof StudioRouteRoute
-    }
-    '/studio/new': {
-      id: '/studio/new'
+    '/_account/studio/new': {
+      id: '/_account/studio/new'
       path: '/new'
       fullPath: '/studio/new'
-      preLoaderRoute: typeof StudioNewRouteImport
-      parentRoute: typeof StudioRouteRoute
+      preLoaderRoute: typeof AccountStudioNewRouteImport
+      parentRoute: typeof AccountStudioRouteRoute
     }
-    '/studio/profile': {
-      id: '/studio/profile'
+    '/_account/studio/profile': {
+      id: '/_account/studio/profile'
       path: '/profile'
       fullPath: '/studio/profile'
-      preLoaderRoute: typeof StudioProfileRouteImport
-      parentRoute: typeof StudioRouteRoute
+      preLoaderRoute: typeof AccountStudioProfileRouteImport
+      parentRoute: typeof AccountStudioRouteRoute
     }
   }
 }
 
-interface StudioRouteRouteChildren {
-  StudioIdRoute: typeof StudioIdRoute
-  StudioManageRoute: typeof StudioManageRoute
-  StudioNewRoute: typeof StudioNewRoute
-  StudioProfileRoute: typeof StudioProfileRoute
-  StudioIndexRoute: typeof StudioIndexRoute
+interface AccountCollectionRouteRouteChildren {
+  AccountCollectionDetailsRoute: typeof AccountCollectionDetailsRoute
+  AccountCollectionIndexRoute: typeof AccountCollectionIndexRoute
 }
 
-const StudioRouteRouteChildren: StudioRouteRouteChildren = {
-  StudioIdRoute: StudioIdRoute,
-  StudioManageRoute: StudioManageRoute,
-  StudioNewRoute: StudioNewRoute,
-  StudioProfileRoute: StudioProfileRoute,
-  StudioIndexRoute: StudioIndexRoute,
+const AccountCollectionRouteRouteChildren: AccountCollectionRouteRouteChildren =
+  {
+    AccountCollectionDetailsRoute: AccountCollectionDetailsRoute,
+    AccountCollectionIndexRoute: AccountCollectionIndexRoute,
+  }
+
+const AccountCollectionRouteRouteWithChildren =
+  AccountCollectionRouteRoute._addFileChildren(
+    AccountCollectionRouteRouteChildren,
+  )
+
+interface AccountStudioRouteRouteChildren {
+  AccountStudioIdRoute: typeof AccountStudioIdRoute
+  AccountStudioNewRoute: typeof AccountStudioNewRoute
+  AccountStudioProfileRoute: typeof AccountStudioProfileRoute
+  AccountStudioIndexRoute: typeof AccountStudioIndexRoute
 }
 
-const StudioRouteRouteWithChildren = StudioRouteRoute._addFileChildren(
-  StudioRouteRouteChildren,
+const AccountStudioRouteRouteChildren: AccountStudioRouteRouteChildren = {
+  AccountStudioIdRoute: AccountStudioIdRoute,
+  AccountStudioNewRoute: AccountStudioNewRoute,
+  AccountStudioProfileRoute: AccountStudioProfileRoute,
+  AccountStudioIndexRoute: AccountStudioIndexRoute,
+}
+
+const AccountStudioRouteRouteWithChildren =
+  AccountStudioRouteRoute._addFileChildren(AccountStudioRouteRouteChildren)
+
+interface AccountRouteRouteChildren {
+  AccountCollectionRouteRoute: typeof AccountCollectionRouteRouteWithChildren
+  AccountStudioRouteRoute: typeof AccountStudioRouteRouteWithChildren
+  AccountAccountRoute: typeof AccountAccountRoute
+  AccountManageRoute: typeof AccountManageRoute
+  AccountBuySlugRoute: typeof AccountBuySlugRoute
+  AccountOrdersIdRoute: typeof AccountOrdersIdRoute
+}
+
+const AccountRouteRouteChildren: AccountRouteRouteChildren = {
+  AccountCollectionRouteRoute: AccountCollectionRouteRouteWithChildren,
+  AccountStudioRouteRoute: AccountStudioRouteRouteWithChildren,
+  AccountAccountRoute: AccountAccountRoute,
+  AccountManageRoute: AccountManageRoute,
+  AccountBuySlugRoute: AccountBuySlugRoute,
+  AccountOrdersIdRoute: AccountOrdersIdRoute,
+}
+
+const AccountRouteRouteWithChildren = AccountRouteRoute._addFileChildren(
+  AccountRouteRouteChildren,
 )
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  StudioRouteRoute: StudioRouteRouteWithChildren,
+  AccountRouteRoute: AccountRouteRouteWithChildren,
   ArtistsSlugRoute: ArtistsSlugRoute,
   ArtworksSlugRoute: ArtworksSlugRoute,
-  BuySlugRoute: BuySlugRoute,
-  OrdersIdRoute: OrdersIdRoute,
   ArtistsIndexRoute: ArtistsIndexRoute,
   ArtworksIndexRoute: ArtworksIndexRoute,
 }

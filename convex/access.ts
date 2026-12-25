@@ -7,7 +7,7 @@ import { env } from './_generated/server'
 /** Who is calling, or null when they aren't signed in. */
 export async function currentUser(ctx: QueryCtx) {
   const userId = await getAuthUserId(ctx)
-  return userId && (await ctx.db.get(userId))
+  return userId && (await ctx.db.get('users', userId))
 }
 
 export const artistOf = (ctx: QueryCtx, userId: Id<'users'>) =>

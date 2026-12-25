@@ -24,6 +24,11 @@ export async function seeded() {
   return t
 }
 
+/** Ask for the first page of a list, or the one after `cursor`. */
+export const pageOf = (numItems = 100, cursor: string | null = null) => ({
+  paginationOpts: { numItems, cursor },
+})
+
 export type Gallery = ReturnType<typeof empty>
 
 export const find = (t: Gallery, slug: string) =>
@@ -153,4 +158,4 @@ export async function soon(t: Gallery) {
 }
 
 export const order = (t: Gallery, orderId: Id<'orders'>) =>
-  t.run(async (ctx) => (await ctx.db.get(orderId))!)
+  t.run(async (ctx) => (await ctx.db.get('orders', orderId))!)

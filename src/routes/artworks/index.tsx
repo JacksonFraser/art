@@ -1,10 +1,12 @@
 import { convexQuery } from '@convex-dev/react-query'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { ArtworkGrid } from '#/components/ArtworkGrid'
+import { ShowMore } from '#/components/ShowMore'
 import type { Medium } from '#/lib/gallery'
 import { mediums, pageTitle } from '#/lib/gallery'
+import { startOf, usePages } from '#/lib/pages'
 import { api } from '#convex/_generated/api'
 
 const PAGE = 24
@@ -13,18 +15,21 @@ interface Filters {
   medium?: Medium
   available?: boolean
   auction?: boolean
+  /** How far down the list they'd got, so coming back opens it that long. */
   show?: number
 }
 
 const isMedium = (value: unknown): value is Medium =>
   typeof value === 'string' && Object.hasOwn(mediums, value)
 
-const artworksFor = ({ medium, available, auction, show }: Filters) =>
-  convexQuery(api.artworks.list, {
-    medium,
-    only: auction ? 'auctions' : available ? 'forSale' : undefined,
-    limit: show ?? PAGE,
-  })
+const matching = ({ medium, available, auction }: Filters) => ({
+  medium,
+  only: auction
+    ? ('auctions' as const)
+    : available
+      ? ('forSale' as const)
+      : undefined,
+})
 
 const buyingIsOpen = convexQuery(api.orders.buyingIsOpen, {})
 
@@ -34,14 +39,26 @@ export const Route = createFileRoute('/artworks/')({
     available: search.available === true ? true : undefined,
     auction: search.auction === true ? true : undefined,
     show:
-      typeof search.show === 'number' && search.show > PAGE
-        ? search.show
+      Number.isInteger(search.show) && Number(search.show) > PAGE
+        ? Number(search.show)
         : undefined,
   }),
-  loaderDeps: ({ search }) => search,
-  loader: ({ context, deps }) =>
+  loaderDeps: ({ search: { medium, available, auction } }) => ({
+    medium,
+    available,
+    auction,
+  }),
+  // Showing more changes the address too, and the page already has the rest.
+  shouldReload: false,
+  gcTime: 0,
+  loader: ({ context, deps, location }) =>
     Promise.all([
-      context.queryClient.ensureQueryData(artworksFor(deps)),
+      context.queryClient.ensureQueryData(
+        convexQuery(api.artworks.list, {
+          ...matching(deps),
+          ...startOf((location.search as Filters).show ?? PAGE),
+        }),
+      ),
       context.queryClient.ensureQueryData(buyingIsOpen),
     ]),
   head: () => ({ meta: [{ title: pageTitle('Artworks') }] }),
@@ -76,10 +93,12 @@ function FilterLink({
 function Artworks() {
   const filters = Route.useSearch()
   const { medium, available, auction, show } = filters
-  const { data } = useQuery({
-    ...artworksFor(filters),
-    placeholderData: keepPreviousData,
-  })
+  const navigate = Route.useNavigate()
+  const { items, hasMore, isLoading, loadMore } = usePages(
+    api.artworks.list,
+    matching(filters),
+    show ?? PAGE,
+  )
   const { data: isOpen } = useQuery(buyingIsOpen)
 
   return (
@@ -118,10 +137,8 @@ function Artworks() {
         </span>
       </nav>
 
-      {data && data.artworks.length > 0 && (
-        <ArtworkGrid artworks={data.artworks} />
-      )}
-      {data?.artworks.length === 0 && (
+      {items && items.length > 0 && <ArtworkGrid artworks={items} />}
+      {items?.length === 0 && !hasMore && (
         <p className="py-10 text-lg">
           {medium || available || auction ? (
             <>
@@ -140,15 +157,18 @@ function Artworks() {
           )}
         </p>
       )}
-      {data?.hasMore && (
-        <Link
-          to="/artworks"
-          search={{ medium, available, auction, show: (show ?? PAGE) + PAGE }}
-          resetScroll={false}
-          className="text-link mt-20 inline-block py-2 text-lg"
-        >
-          Show more
-        </Link>
+      {hasMore && (
+        <ShowMore
+          disabled={isLoading}
+          onClick={() => {
+            loadMore(PAGE)
+            void navigate({
+              search: { ...filters, show: (items?.length ?? 0) + PAGE },
+              replace: true,
+              resetScroll: false,
+            })
+          }}
+        />
       )}
     </main>
   )

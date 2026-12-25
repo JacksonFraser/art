@@ -1,8 +1,9 @@
+import { paginationOptsValidator, paginationResultValidator } from 'convex/server'
 import { ConvexError, v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import { requireAdmin } from './access'
 import { end } from './auctions'
-import { artworksBy, runningAuction, syncVisibility } from './model'
+import { artworksBy, atMost, runningAuction, syncVisibility } from './model'
 import { giveBack, stillHolding } from './orders'
 import { availability, orderStatus } from './schema'
 import { deleteWork } from './studio'
@@ -11,8 +12,8 @@ import { deleteWork } from './studio'
 
 /** Every artist who has joined, newest first, with all of their work. */
 export const everyone = query({
-  args: {},
-  returns: v.array(
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(
     v.object({
       id: v.id('artists'),
       name: v.string(),
@@ -32,12 +33,16 @@ export const everyone = query({
       ),
     }),
   ),
-  handler: async (ctx) => {
+  handler: async (ctx, { paginationOpts }) => {
     await requireAdmin(ctx)
-    const artists = await ctx.db.query('artists').order('desc').take(50)
-    return await Promise.all(
-      artists.map(async (artist) => {
-        const user = artist.userId && (await ctx.db.get(artist.userId))
+    // Each of them can have 200 artworks, so only a few artists fit at once.
+    const artists = await ctx.db
+      .query('artists')
+      .order('desc')
+      .paginate(atMost(10, paginationOpts))
+    const page = await Promise.all(
+      artists.page.map(async (artist) => {
+        const user = artist.userId && (await ctx.db.get('users', artist.userId))
         return {
           id: artist._id,
           name: artist.name,
@@ -58,6 +63,7 @@ export const everyone = query({
         }
       }),
     )
+    return { ...artists, page }
   },
 })
 
@@ -67,7 +73,7 @@ export const setArtistHidden = mutation({
   returns: v.null(),
   handler: async (ctx, { id, hidden }) => {
     await requireAdmin(ctx)
-    await ctx.db.patch(id, { hidden })
+    await ctx.db.patch('artists', id, { hidden })
     await syncVisibility(ctx, id)
     return null
   },
@@ -78,9 +84,9 @@ export const setWorkHidden = mutation({
   returns: v.null(),
   handler: async (ctx, { id, hidden }) => {
     await requireAdmin(ctx)
-    const artwork = await ctx.db.get(id)
+    const artwork = await ctx.db.get('artworks', id)
     if (!artwork) throw new ConvexError('That artwork is already gone.')
-    await ctx.db.patch(id, { hidden })
+    await ctx.db.patch('artworks', id, { hidden })
     await syncVisibility(ctx, artwork.artistId)
     return null
   },
@@ -92,7 +98,7 @@ export const stopAuction = mutation({
   returns: v.null(),
   handler: async (ctx, { artworkId }) => {
     await requireAdmin(ctx)
-    const artwork = await ctx.db.get(artworkId)
+    const artwork = await ctx.db.get('artworks', artworkId)
     const auction = artwork && (await runningAuction(ctx, artwork))
     if (!auction) throw new ConvexError('That auction is already over.')
     return await end(ctx, auction, 'stopped')
@@ -104,7 +110,7 @@ export const removeWork = mutation({
   returns: v.null(),
   handler: async (ctx, { id }) => {
     await requireAdmin(ctx)
-    const artwork = await ctx.db.get(id)
+    const artwork = await ctx.db.get('artworks', id)
     if (!artwork) return null
     await deleteWork(ctx, artwork)
     await syncVisibility(ctx, artwork.artistId)
@@ -124,7 +130,7 @@ export const removeArtist = mutation({
     for (const artwork of await artworksBy(ctx, id)) {
       await deleteWork(ctx, artwork)
     }
-    await ctx.db.delete(id)
+    await ctx.db.delete('artists', id)
     return null
   },
 })
@@ -161,8 +167,8 @@ export const openOrders = query({
     return await Promise.all(
       orders.map(async (order) => {
         const [artwork, artist] = await Promise.all([
-          ctx.db.get(order.artworkId),
-          ctx.db.get(order.artistId),
+          ctx.db.get('artworks', order.artworkId),
+          ctx.db.get('artists', order.artistId),
         ])
         return {
           id: order._id,
@@ -185,7 +191,7 @@ export const refundOrder = mutation({
   returns: v.null(),
   handler: async (ctx, { id }) => {
     await requireAdmin(ctx)
-    const order = await ctx.db.get(id)
+    const order = await ctx.db.get('orders', id)
     if (!order) throw new ConvexError('No such order.')
     await giveBack(ctx, order)
     return null
@@ -198,7 +204,7 @@ export const clearProblem = mutation({
   returns: v.null(),
   handler: async (ctx, { id }) => {
     await requireAdmin(ctx)
-    await ctx.db.patch(id, { problem: undefined })
+    await ctx.db.patch('orders', id, { problem: undefined })
     return null
   },
 })

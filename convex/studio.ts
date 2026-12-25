@@ -63,7 +63,7 @@ export const saveProfile = mutation({
 
     const artist = await artistOf(ctx, user._id)
     if (artist) {
-      await ctx.db.patch(artist._id, profile)
+      await ctx.db.patch('artists', artist._id, profile)
     } else {
       await ctx.db.insert('artists', {
         ...profile,
@@ -202,12 +202,12 @@ export const updateWork = mutation({
         )
       }
     } else {
-      await ctx.db.patch(artwork._id, {
+      await ctx.db.patch('artworks', artwork._id, {
         priceCents,
         availability: restingAvailability(priceCents),
       })
     }
-    await ctx.db.patch(artwork._id, {
+    await ctx.db.patch('artworks', artwork._id, {
       ...details,
       image: { ...artwork.image, alt },
     })
@@ -236,7 +236,7 @@ export async function deleteWork(ctx: MutationCtx, artwork: Doc<'artworks'>) {
         : `“${artwork.title}” is sold or being bought, so it can only be hidden.`,
     )
   }
-  await ctx.db.delete(artwork._id)
+  await ctx.db.delete('artworks', artwork._id)
   await ctx.storage.delete(artwork.image.storageId)
 }
 
@@ -247,7 +247,7 @@ const isSpokenFor = ({ availability }: Doc<'artworks'>) =>
 
 export async function requireOwnWork(ctx: MutationCtx, id: Id<'artworks'>) {
   const artist = await requireArtist(ctx)
-  const artwork = await ctx.db.get(id)
+  const artwork = await ctx.db.get('artworks', id)
   // Someone else's work looks the same as work that doesn't exist.
   if (artwork?.artistId !== artist._id) {
     throw new ConvexError('That artwork isn’t yours.')
@@ -286,7 +286,7 @@ async function checkImage(
   ctx: MutationCtx,
   image: { storageId: Id<'_storage'>; width: number; height: number },
 ) {
-  const file = await ctx.db.system.get(image.storageId)
+  const file = await ctx.db.system.get("_storage", image.storageId)
   const inUse = await ctx.db
     .query('artworks')
     .withIndex('by_image', (q) => q.eq('image.storageId', image.storageId))

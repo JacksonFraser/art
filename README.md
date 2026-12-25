@@ -37,7 +37,7 @@ You need Node 24.
    npm run dev
    ```
 
-The gallery is then at http://localhost:3000. `npm test` checks the rules, and `npm run typecheck` checks the types.
+The gallery is then at http://localhost:3000. `npm test` checks the rules, `npm run typecheck` checks the types, and `npm run lint` checks `convex/` against Convex's own rules (`node_modules/convex/docs/linting/overview.mdx`). All three run on every pull request.
 
 ## The live backend
 

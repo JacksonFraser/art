@@ -36,6 +36,7 @@ jobs:
       # The key is given to single steps below, never to installs or tests.
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
 
       # The functions won't deploy until both of these exist. Real values are set

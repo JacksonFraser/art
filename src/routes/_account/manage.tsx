@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useMutation, useQuery } from 'convex/react'
+import { useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { AccountPage } from '#/components/account/AccountPage'
 import { Opening } from '#/components/account/Opening'
@@ -7,12 +7,15 @@ import { GoogleButton } from '#/components/account/SignIn'
 import { useMe } from '#/components/account/useMe'
 import { ConfirmButton } from '#/components/ConfirmButton'
 import { Problem } from '#/components/Field'
+import { ShowMore } from '#/components/ShowMore'
 import { formatDate, formatPrice, onSale, pageTitle } from '#/lib/gallery'
 import { useSubmit } from '#/lib/submit'
 import { api } from '#convex/_generated/api'
 
-type Artist = FunctionReturnType<typeof api.moderation.everyone>[number]
+type Artist = FunctionReturnType<typeof api.moderation.everyone>['page'][number]
 type OpenOrder = FunctionReturnType<typeof api.moderation.openOrders>[number]
+
+const PAGE = 10
 
 export const Route = createFileRoute('/_account/manage')({
   head: () => ({ meta: [{ title: pageTitle('Manage the gallery') }] }),
@@ -139,8 +142,12 @@ function OrderRow({ order }: { order: OpenOrder }) {
 }
 
 function Artists() {
-  const artists = useQuery(api.moderation.everyone)
-  if (!artists) return null
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.moderation.everyone,
+    {},
+    { initialNumItems: PAGE },
+  )
+  if (status === 'LoadingFirstPage') return null
 
   return (
     <section className="mt-12">
@@ -150,10 +157,16 @@ function Artists() {
         Removing is for good, though the same person could join again.
       </p>
       <ul className="mt-12">
-        {artists.map((artist) => (
+        {results.map((artist) => (
           <ArtistRow key={artist.id} artist={artist} />
         ))}
       </ul>
+      {status !== 'Exhausted' && (
+        <ShowMore
+          disabled={status === 'LoadingMore'}
+          onClick={() => loadMore(PAGE)}
+        />
+      )}
     </section>
   )
 }

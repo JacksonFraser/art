@@ -218,6 +218,8 @@ export default defineSchema({
     payoutReference: v.optional(v.string()),
     paidOutAt: v.optional(v.number()),
   })
+    // Needed beside the next one to list a patron's orders newest first.
+    // eslint-disable-next-line @convex-dev/no-duplicate-indexes
     .index('by_patron', ['patronId'])
     .index('by_patron_and_status', ['patronId', 'status'])
     .index('by_artist', ['artistId'])

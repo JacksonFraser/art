@@ -1,6 +1,7 @@
+import { paginationOptsValidator, paginationResultValidator } from 'convex/server'
 import { v } from 'convex/values'
 import { query } from './_generated/server'
-import { artworkCard, toCards } from './model'
+import { artworkCard, atMost, toCards } from './model'
 
 const artistFields = {
   name: v.string(),
@@ -11,17 +12,17 @@ const artistFields = {
 
 /** Artists with something on show, by name. */
 export const list = query({
-  args: {},
-  returns: v.array(
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(
     v.object({ ...artistFields, latest: v.array(artworkCard) }),
   ),
-  handler: async (ctx) => {
+  handler: async (ctx, { paginationOpts }) => {
     const artists = await ctx.db
       .query('artists')
       .withIndex('by_on_show', (q) => q.eq('onShow', true))
-      .take(200)
-    return await Promise.all(
-      artists.map(async ({ _id, name, slug, location, bio }) => {
+      .paginate(atMost(100, paginationOpts))
+    const page = await Promise.all(
+      artists.page.map(async ({ _id, name, slug, location, bio }) => {
         const artworks = await ctx.db
           .query('artworks')
           .withIndex('by_artist_on_show', (q) =>
@@ -32,6 +33,7 @@ export const list = query({
         return { name, slug, location, bio, latest: await toCards(ctx, artworks) }
       }),
     )
+    return { ...artists, page }
   },
 })
 

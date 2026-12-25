@@ -4,7 +4,7 @@ name: Deploy Convex
 # deploy key. GitHub logs here are public: print names and counts, never values.
 on:
   push:
-    branches: [master, gallery-first-version]
+    branches: [master]
     paths:
       - 'convex/**'
       - 'package-lock.json'

@@ -41,7 +41,7 @@ The gallery is then at http://localhost:3000. `npm test` checks the rules, and `
 
 ## The live backend
 
-A push to `master` or `gallery-first-version` that changes `convex/` tests the code and puts it on the live Convex project (`.github/workflows/deploy-convex.yml`). The deploy key is the secret `CONVEX_DEPLOY_KEY` in the GitHub environment `prod`. Runs from pull requests never get it, and the logs are public, so never print a setting's value there.
+A push to `master` that changes `convex/` tests the code and puts it on the live Convex project (`.github/workflows/deploy-convex.yml`). The deploy key is the secret `CONVEX_DEPLOY_KEY` in the GitHub environment `prod`. Runs from pull requests never get it, and the logs are public, so never print a setting's value there.
 
 - The live address is `https://colorful-stork-59.convex.cloud`.
 - The live redirect URI for Google is `https://colorful-stork-59.convex.site/oauth/google/callback`.

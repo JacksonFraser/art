@@ -3,6 +3,7 @@ import { api, internal } from '../convex/_generated/api'
 import type { FakeStripe } from './fakeStripe'
 import {
   ADDRESS,
+  WORK,
   artist,
   bidder,
   buy,
@@ -11,6 +12,7 @@ import {
   pageOf,
   patron,
   seeded,
+  seller,
   signIn,
   soon,
   tell,
@@ -36,34 +38,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Mia, who can be paid, with one work that she'd sell outright for $500. */
 async function withWork() {
   const t = await seeded()
-  const mia = await artist(t, 'mia@example.com', 'Mia Okoro')
-  await mia.action(api.payouts.setUp)
-  for (const account of stripe.accounts.values()) account.ready = true
-  await mia.action(api.payouts.check)
-  const storageId = await t.run((ctx) =>
-    ctx.storage.store(new Blob(['picture'], { type: 'image/jpeg' })),
-  )
-  const artworkId = await mia.mutation(api.studio.addWork, {
-    work: WORK,
-    image: { storageId, width: 1200, height: 900 },
-  })
-  return { t, mia, artworkId }
-}
-
-const WORK = {
-  title: 'Low Tide',
-  description: 'The flats at six in the morning.',
-  medium: 'painting' as const,
-  materials: 'Oil on board',
-  year: 2025,
-  widthCm: 40,
-  heightCm: 30,
-  alt: '',
-  published: true,
-  priceCents: 50000,
+  return { t, ...(await seller(t, stripe)) }
 }
 
 async function withAuction(options: { reserveCents?: number } = {}) {

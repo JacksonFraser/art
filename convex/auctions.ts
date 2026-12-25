@@ -4,6 +4,7 @@ import { internal } from './_generated/api'
 import type { MutationCtx, QueryCtx } from './_generated/server'
 import { internalMutation, mutation, query } from './_generated/server'
 import { currentUser, patronOf, requirePatron } from './access'
+import { tellAboutAuction } from './emails'
 import {
   artworkCard,
   restingAvailability,
@@ -17,6 +18,7 @@ import {
   SHORTEST_AUCTION_MS,
   WINNER_PAYS_WITHIN_MS,
   buyingOpen,
+  dollars,
   galleryShare,
 } from './stripe'
 import { requireOwnWork } from './studio'
@@ -142,7 +144,7 @@ export const bid = mutation({
     const lowest = lowestNextBid(auction)
     if (amountCents < lowest) {
       throw new ConvexError(
-        `The next bid has to be $${(lowest / 100).toLocaleString('en-AU')} or more.`,
+        `The next bid has to be ${dollars(lowest)} or more.`,
       )
     }
 
@@ -158,6 +160,10 @@ export const bid = mutation({
       bidCount: auction.bidCount + 1,
       endsAt: late ? auction.endsAt + LAST_MINUTES_MS : auction.endsAt,
     })
+    const before = auction.top?.patronId
+    if (before && before !== patron._id) {
+      await tellAboutAuction(ctx, auction._id, before)
+    }
     return null
   },
 })
@@ -227,6 +233,7 @@ export async function end(
       availability: restingAvailability(artwork.priceCents),
     })
   }
+  await tellAboutAuction(ctx, auction._id)
   return null
 }
 

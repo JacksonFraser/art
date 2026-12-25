@@ -3,6 +3,7 @@ import type { Id } from './_generated/dataModel'
 import type { MutationCtx } from './_generated/server'
 import { mutation, query } from './_generated/server'
 import { artistOf, currentUser, requireArtist } from './access'
+import { tellAboutOrder } from './emails'
 import { giveBack } from './orders'
 import { deliverTo, orderStatus } from './schema'
 import { SEND_WITHIN_MS } from './stripe'
@@ -106,6 +107,7 @@ export const markSent = mutation({
         ? text('The tracking number', tracking, 200)
         : undefined,
     })
+    await tellAboutOrder(ctx, orderId, 'sent')
     return null
   },
 })

@@ -9,6 +9,7 @@ import {
   query,
 } from './_generated/server'
 import { currentUser, patronOf, requirePatron } from './access'
+import { tellAboutOrder } from './emails'
 import { restingAvailability } from './model'
 import { deliverTo, orderStatus } from './schema'
 import {
@@ -146,6 +147,7 @@ export const release = internalMutation({
     }
     if (order.auctionId) {
       await ctx.db.patch('auctions', order.auctionId, { status: 'unpaid' })
+      await tellAboutOrder(ctx, orderId, 'unpaid')
     }
     return null
   },
@@ -236,7 +238,10 @@ export const markChargeFailed = internalMutation({
   args: { orderId: v.id('orders') },
   returns: v.null(),
   handler: async (ctx, { orderId }) => {
+    const order = await ctx.db.get('orders', orderId)
+    if (order?.status !== 'awaitingPayment' || order.chargeFailedAt) return null
     await ctx.db.patch('orders', orderId, { chargeFailedAt: Date.now() })
+    await tellAboutOrder(ctx, orderId, 'refused')
     return null
   },
 })
@@ -359,6 +364,7 @@ export const markPaid = internalMutation({
     })
     if (stillTheirs) {
       await ctx.db.patch('artworks', order.artworkId, { availability: 'sold' })
+      await tellAboutOrder(ctx, order._id, 'paid')
     } else {
       await ctx.scheduler.runAfter(0, internal.payments.refund, {
         orderId: order._id,
@@ -402,6 +408,8 @@ export const reportProblem = mutation({
     }
     const problem = text('What’s wrong', args.problem, 1000)
     await ctx.db.patch('orders', order._id, { problem })
+    // Saying it again only changes what the pages show.
+    if (!order.problem) await tellAboutOrder(ctx, order._id, 'problem')
     return null
   },
 })
@@ -450,6 +458,7 @@ export const markRefunded = internalMutation({
     // A refund that was due has already dealt with the artwork.
     if (order.status !== 'refundDue') await takeOffSale(ctx, order.artworkId)
     await ctx.db.patch('orders', order._id, { status: 'refunded', disputed: undefined })
+    await tellAboutOrder(ctx, order._id, 'refunded')
     return null
   },
 })
@@ -495,7 +504,10 @@ export const markPaidOut = internalMutation({
   args: { orderId: v.id('orders'), payoutReference: v.string() },
   returns: v.null(),
   handler: async (ctx, { orderId, payoutReference }) => {
+    const order = await ctx.db.get('orders', orderId)
+    if (!order || order.paidOutAt) return null
     await ctx.db.patch('orders', orderId, { payoutReference, paidOutAt: Date.now() })
+    await tellAboutOrder(ctx, orderId, 'paidOut')
     return null
   },
 })

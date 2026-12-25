@@ -10,6 +10,12 @@ import { env } from './_generated/server'
 
 export const CURRENCY = 'aud'
 
+/** $500, or $487.50 when there are cents. */
+export const dollars = (cents: number) =>
+  `$${(cents / 100).toLocaleString('en-AU', {
+    minimumFractionDigits: cents % 100 ? 2 : 0,
+  })}`
+
 const DAY_MS = 24 * 60 * 60 * 1000
 /** An artist who hasn't sent the work by then loses the sale. */
 export const SEND_WITHIN_MS = 30 * DAY_MS

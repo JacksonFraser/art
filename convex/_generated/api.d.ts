@@ -17,7 +17,9 @@ import type * as auth from "../auth.js";
 import type * as cards from "../cards.js";
 import type * as collection from "../collection.js";
 import type * as crons from "../crons.js";
+import type * as emails from "../emails.js";
 import type * as http from "../http.js";
+import type * as letters from "../letters.js";
 import type * as model from "../model.js";
 import type * as moderation from "../moderation.js";
 import type * as orders from "../orders.js";
@@ -46,7 +48,9 @@ declare const fullApi: ApiFromModules<{
   cards: typeof cards;
   collection: typeof collection;
   crons: typeof crons;
+  emails: typeof emails;
   http: typeof http;
+  letters: typeof letters;
   model: typeof model;
   moderation: typeof moderation;
   orders: typeof orders;
@@ -89,4 +93,5 @@ export declare const internal: FilterApi<
 export declare const components: {
   auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
   authGoogle: import("@convex-dev/auth/components/google/_generated/component.js").ComponentApi<"authGoogle">;
+  resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
 };

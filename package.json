@@ -18,6 +18,7 @@
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
     "@convex-dev/react-query": "^0.1.0",
+    "@convex-dev/resend": "^0.2.10",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",

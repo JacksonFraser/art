@@ -10,6 +10,7 @@ import {
   patron,
   payable,
   seeded,
+  seller,
   signIn,
   soon,
   tell,
@@ -51,30 +52,8 @@ const everyHour = async (t: Gallery) => {
 /** An artist who finished Stripe's form, with one work a patron has paid for. */
 async function withSale() {
   const { t, sam } = await withPatron()
-  const mia = await artist(t, 'mia@example.com', 'Mia Okoro')
-  await mia.action(api.payouts.setUp)
-  const [[accountId, account] = []] = stripe.accounts
-  account!.ready = true
-  await mia.action(api.payouts.check)
-
-  const storageId = await t.run((ctx) =>
-    ctx.storage.store(new Blob(['picture'], { type: 'image/jpeg' })),
-  )
-  await mia.mutation(api.studio.addWork, {
-    work: {
-      title: 'Low Tide',
-      description: 'The flats at six in the morning.',
-      medium: 'painting',
-      materials: 'Oil on board',
-      year: 2025,
-      widthCm: 40,
-      heightCm: 30,
-      alt: '',
-      published: true,
-      priceCents: 50000,
-    },
-    image: { storageId, width: 1200, height: 900 },
-  })
+  const { mia } = await seller(t, stripe)
+  const [accountId] = [...stripe.accounts.keys()]
   const { orderId, sessionId } = await buy(sam, 'low-tide')
   const session = stripe.pay(sessionId)
   await tell(t, 'checkout.session.completed', session)

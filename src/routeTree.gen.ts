@@ -11,6 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteRouteImport } from './routes/_account/route'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as RefundsRouteImport } from './routes/refunds'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AccountAccountRouteImport } from './routes/_account/account'
 import { Route as AccountCollectionRouteRouteImport } from './routes/_account/collection/route'
 import { Route as AccountManageRouteImport } from './routes/_account/manage'
@@ -38,6 +41,21 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AccountRouteRoute = AccountRouteRouteImport.update({
   id: '/_account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefundsRoute = RefundsRouteImport.update({
+  id: '/refunds',
+  path: '/refunds',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountAccountRoute = AccountAccountRouteImport.update({
@@ -139,6 +157,9 @@ const AccountStudioSalesRoute = AccountStudioSalesRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/privacy': typeof PrivacyRoute
+  '/refunds': typeof RefundsRoute
+  '/terms': typeof TermsRoute
   '/collection': typeof AccountCollectionRouteRouteWithChildren
   '/studio': typeof AccountStudioRouteRouteWithChildren
   '/account': typeof AccountAccountRoute
@@ -161,6 +182,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/privacy': typeof PrivacyRoute
+  '/refunds': typeof RefundsRoute
+  '/terms': typeof TermsRoute
   '/account': typeof AccountAccountRoute
   '/manage': typeof AccountManageRoute
   '/artists/$slug': typeof ArtistsSlugRoute
@@ -183,6 +207,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_account': typeof AccountRouteRouteWithChildren
+  '/privacy': typeof PrivacyRoute
+  '/refunds': typeof RefundsRoute
+  '/terms': typeof TermsRoute
   '/_account/collection': typeof AccountCollectionRouteRouteWithChildren
   '/_account/studio': typeof AccountStudioRouteRouteWithChildren
   '/_account/account': typeof AccountAccountRoute
@@ -207,6 +234,9 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/privacy'
+    | '/refunds'
+    | '/terms'
     | '/collection'
     | '/studio'
     | '/account'
@@ -229,6 +259,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/privacy'
+    | '/refunds'
+    | '/terms'
     | '/account'
     | '/manage'
     | '/artists/$slug'
@@ -250,6 +283,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_account'
+    | '/privacy'
+    | '/refunds'
+    | '/terms'
     | '/_account/collection'
     | '/_account/studio'
     | '/_account/account'
@@ -274,6 +310,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRouteRoute: typeof AccountRouteRouteWithChildren
+  PrivacyRoute: typeof PrivacyRoute
+  RefundsRoute: typeof RefundsRoute
+  TermsRoute: typeof TermsRoute
   ArtistsSlugRoute: typeof ArtistsSlugRoute
   ArtworksSlugRoute: typeof ArtworksSlugRoute
   ArtistsIndexRoute: typeof ArtistsIndexRoute
@@ -294,6 +333,27 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AccountRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/refunds': {
+      id: '/refunds'
+      path: '/refunds'
+      fullPath: '/refunds'
+      preLoaderRoute: typeof RefundsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_account/account': {
@@ -496,6 +556,9 @@ const AccountRouteRouteWithChildren = AccountRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRouteRoute: AccountRouteRouteWithChildren,
+  PrivacyRoute: PrivacyRoute,
+  RefundsRoute: RefundsRoute,
+  TermsRoute: TermsRoute,
   ArtistsSlugRoute: ArtistsSlugRoute,
   ArtworksSlugRoute: ArtworksSlugRoute,
   ArtistsIndexRoute: ArtistsIndexRoute,

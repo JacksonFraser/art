@@ -248,15 +248,15 @@ export const aboutAuction = internalMutation({
   },
 })
 
-const DAY_MS = 24 * 60 * 60 * 1000
-
 /** They name people and what they paid, so don't keep them for long. */
+export const KEEP_EMAILS_MS = 30 * 24 * 60 * 60 * 1000
+
 export const forget = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
     const { cleanupOldEmails, cleanupAbandonedEmails } = components.resend.lib
-    const olderThan = 30 * DAY_MS
+    const olderThan = KEEP_EMAILS_MS
     await ctx.scheduler.runAfter(0, cleanupOldEmails, { olderThan })
     await ctx.scheduler.runAfter(0, cleanupAbandonedEmails, { olderThan })
     return null

@@ -9,6 +9,7 @@ import {
   createRootRouteWithContext,
 } from '@tanstack/react-router'
 import type { ConvexReactClient } from 'convex/react'
+import { PolicyLinks } from '#/components/Policy'
 import {
   ButtonLink,
   Container,
@@ -116,9 +117,10 @@ function Footer() {
           <Typography component="p" variant="h1">
             Art
           </Typography>
-          <Muted sx={{ mt: 2 }}>
+          <Muted sx={{ mt: 2, mb: 5 }}>
             Every work here is one of a kind.
           </Muted>
+          <PolicyLinks />
         </div>
         <ButtonLink to="/studio" variant="outlined">
           Sell your work here

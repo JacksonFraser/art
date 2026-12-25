@@ -114,6 +114,23 @@ Nothing is sent until these are set up, and everything else works without them.
 
 Convex keeps a copy of each email for 30 days, then deletes it.
 
+## Terms, refunds and privacy
+
+The three pages describe what the gallery does now, in plain words. Nobody with legal training has read them. They follow the [ACCC's guidance on consumer guarantees](https://www.accc.gov.au/consumers/buying-products-and-services/consumer-rights-and-guarantees) and the [OAIC's on privacy policies](https://www.oaic.gov.au/privacy/privacy-guidance-for-organisations-and-government-agencies/more-guidance/guide-to-developing-an-app-privacy-policy).
+
+`src/lib/business.ts` holds the gaps: the gallery's legal name, ABN, contact address, state, share and the date. When they're filled in and a lawyer has read the pages, set `checked` to `true` and the draft notices go. The time limits come from the same file, and a test fails if the backend stops keeping to them.
+
+Ask the lawyer about these, because they were choices and not facts:
+
+- Whether the gallery is the artist's agent. It decides who the buyer's contract is with, and whether [an auction here](https://www.accc.gov.au/consumers/buying-products-and-services/consumer-rights-and-guarantees) keeps the usual consumer guarantees.
+- Nothing limits what the gallery can owe someone.
+- Everyone who buys, bids or sells has to be 18 or older.
+- A buyer doesn't pay to return a damaged or wrong work. The page doesn't say whether the artist or the gallery does.
+- After a work counts as arrived, a refund can only be made in Stripe, and the gallery has to get the artist's share back itself.
+- Whether the Privacy Act covers the gallery yet, and whether naming the United States is enough. Vercel runs the site there. Check the Convex project's region in its dashboard.
+
+Still to build once they're final: agreeing to the terms when someone registers, and keeping a record of it. Closing an account is done by hand.
+
 ## How it fits together
 
 - `convex/schema.ts`: people, artists, patrons, artworks and orders.
@@ -132,6 +149,7 @@ Convex keeps a copy of each email for 30 days, then deletes it.
 - `convex/model.ts`: `syncVisibility` is the one place that decides what the public can see.
 - `src/routes`: one file for each page. Everything under `_account` depends on who is signed in: `/account` has a door for each side, `/studio` is for artists and `/collection` for patrons.
 - `src/ui`: the shared parts every page is made of, such as page headings, forms, notices, cards and rows, built on [MUI](https://mui.com/material-ui/). The look is all in `theme.ts`. Pages import from `#/ui` and only say what's on them.
+- `src/components/Policy.tsx`: the frame of the terms, refund and privacy pages.
 - `src/components`: parts that know about the gallery, such as an artwork's card or the auction panel.
 
 A Convex function runs as one transaction, so an artwork can't be sold to two people. That covers what the 2023 version planned separate services and Kafka messages for.
@@ -141,7 +159,7 @@ A Convex function runs as one transaction, so an artwork can't be sold to two pe
 - **Stripe.** Payments have only been tested against a pretend Stripe (`tests/fakeStripe.ts`). Go through a whole sale and a whole auction in a sandbox, and then one real small one.
 - **Emails.** They've only been tested against a pretend Resend (`tests/fakeResend.ts`). Set them up as above, then check that each side hears about a sandbox sale. An artist isn't reminded when the 30 days to send a work are running out.
 - **Delivery.** Only to Australia, and it's part of the price. Nothing works out postage.
-- **Rules.** There are no terms of use, refund or privacy pages.
+- **Rules.** `/terms`, `/refunds` and `/privacy` are drafts, and say so until every line of `src/lib/business.ts` is filled in. See [the drafts](#terms-refunds-and-privacy).
 - **Auction licences.** Some states license auctioneers, and Western Australia, Queensland and the Northern Territory covered art when a 2021 WA government paper compared them. Get advice on whether that takes in the gallery.
 - **Tax.** Nothing adds GST or makes a tax invoice.
 - **Samples.** Delete `convex/samples.ts` and `convex/seed.ts` once real work is in. They can't be bought.

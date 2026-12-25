@@ -42,8 +42,8 @@ export default defineSchema({
   }),
 
   /**
-   * An account is an artist or a patron, never both. Whichever of these two
-   * tables has a row for it says which, and `access.ts` keeps it to one.
+   * One account can register as an artist, as a patron, or as both. Each is a
+   * registration of its own: a row here to sell, a row in `patrons` to buy.
    */
   artists: defineTable({
     /** Unset for the invented sample artists, who can't sign in. */

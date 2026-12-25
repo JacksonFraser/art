@@ -67,7 +67,7 @@ function Buy() {
 
         {canBuy && artwork.availability === 'available' ? (
           <div className="mt-10">
-            <Checkout slug={slug} />
+            <Checkout slug={slug} artistSlug={artwork.artist.slug} />
           </div>
         ) : (
           <p className="mt-6">
@@ -90,7 +90,7 @@ function Buy() {
 }
 
 /** Buying takes a patron, so this first gets whoever is here to be one. */
-function Checkout({ slug }: { slug: string }) {
+function Checkout({ slug, artistSlug }: { slug: string; artistSlug: string }) {
   const me = useMe()
   const start = useMutation(api.orders.start)
   const navigate = useNavigate()
@@ -108,25 +108,13 @@ function Checkout({ slug }: { slug: string }) {
       </>
     )
   }
-  if (me.artist) {
-    return (
-      <p className="max-w-prose border border-black p-4">
-        You’re signed in as an artist, and artists only sell. To buy, sign out
-        in{' '}
-        <Link to="/studio" className="text-link">
-          your studio
-        </Link>{' '}
-        and use another Google account.
-      </p>
-    )
+  if (me.artist?.slug === artistSlug) {
+    return <p className="text-lg">This one is your own work.</p>
   }
   if (!me.patron) {
     return (
       <>
-        <h2 className="text-2xl">First, who’s buying?</h2>
-        <p className="mt-3 max-w-prose text-grey">
-          Saving makes this a patron’s account, which buys and can’t sell.
-        </p>
+        <h2 className="text-2xl">Register as a patron to buy this</h2>
         <DetailsForm details={{ email: me.email }} />
       </>
     )

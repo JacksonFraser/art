@@ -3,7 +3,6 @@ import { AccountPage } from '#/components/account/AccountPage'
 import { DetailsForm } from '#/components/account/DetailsForm'
 import { Opening } from '#/components/account/Opening'
 import { SignIn } from '#/components/account/SignIn'
-import { WrongSide } from '#/components/account/WrongSide'
 import type { Me } from '#/components/account/useMe'
 import { useMe } from '#/components/account/useMe'
 import { pageTitle } from '#/lib/gallery'
@@ -30,33 +29,33 @@ function Collection() {
     )
   }
   return (
-    <AccountPage me={me}>
-      {me.patron ? (
-        <Outlet />
-      ) : me.artist ? (
-        <WrongSide me={me} />
-      ) : (
-        <Join me={me} />
-      )}
+    <AccountPage me={me} side="patron">
+      {me.patron ? <Outlet /> : <Register me={me} />}
     </AccountPage>
   )
 }
 
-function Join({ me }: { me: Me }) {
+function Register({ me }: { me: Me }) {
   return (
     <>
       <h1 className="text-4xl leading-none sm:text-6xl">
-        First, who’s buying?
+        Register as a patron
       </h1>
       <p className="mt-6 max-w-prose text-lg">
         This is for your orders and never shows on the site. You can change it
         later.
       </p>
       <p className="mt-4 max-w-prose text-grey">
-        Saving makes this a patron’s account, which buys and can’t sell.{' '}
-        <Link to="/studio" className="text-link">
-          I’m here to sell
-        </Link>
+        {me.artist ? (
+          'You’re already an artist. This is a separate registration, on the same Google account.'
+        ) : (
+          <>
+            Here to sell?{' '}
+            <Link to="/studio" className="text-link">
+              Register as an artist
+            </Link>
+          </>
+        )}
       </p>
       <DetailsForm details={{ email: me.email }} />
     </>

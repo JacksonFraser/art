@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import { artist, find, patron, seeded, signIn } from './helpers'
 
-/** An artist only sells, and a patron only buys. */
+/** Selling and buying each take a registration, and one account can have both. */
 
 const RIDGE = { slug: 'ridge-at-ten-past-five' }
 const details = { name: 'Sam', email: 'sam@example.com' }
@@ -30,7 +30,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-test('someone new is on neither side until they save one', async () => {
+test('someone new can neither sell nor buy until they register', async () => {
   const t = await seeded()
   const sam = await signIn(t, 'sam@example.com')
   expect(await sam.query(api.account.me)).toEqual({
@@ -40,14 +40,14 @@ test('someone new is on neither side until they save one', async () => {
     patron: null,
   })
   await expect(sam.mutation(api.orders.start, RIDGE)).rejects.toThrow(
-    'who’s buying first',
+    'Register as a patron',
   )
   await expect(sam.mutation(api.studio.startUpload)).rejects.toThrow(
-    'artist page first',
+    'Register as an artist',
   )
 })
 
-test('a patron cannot sell', async () => {
+test('a patron cannot sell without registering as an artist', async () => {
   const t = await seeded()
   const sam = await patron(t)
   const storageId = await t.run((ctx) =>
@@ -55,7 +55,6 @@ test('a patron cannot sell', async () => {
   )
   const { _id: id } = await find(t, RIDGE.slug)
   for (const attempt of [
-    sam.mutation(api.studio.saveProfile, profile),
     sam.mutation(api.studio.startUpload),
     sam.mutation(api.studio.addWork, {
       work,
@@ -64,23 +63,54 @@ test('a patron cannot sell', async () => {
     sam.mutation(api.studio.updateWork, { id, work }),
     sam.mutation(api.studio.removeWork, { id }),
   ]) {
-    await expect(attempt).rejects.toThrow('can’t sell')
+    await expect(attempt).rejects.toThrow('Register as an artist')
   }
-  const me = await sam.query(api.account.me)
-  expect(me).toMatchObject({ artist: null, patron: { name: 'Sam Buyer' } })
 })
 
-test('an artist cannot buy', async () => {
+test('an artist cannot buy without registering as a patron', async () => {
   const t = await seeded()
   const mia = await artist(t, 'mia@example.com', 'Mia Okoro')
   await expect(mia.mutation(api.orders.start, RIDGE)).rejects.toThrow(
-    'can’t buy',
+    'Register as a patron',
   )
-  await expect(
-    mia.mutation(api.collection.saveDetails, details),
-  ).rejects.toThrow('can’t buy')
   expect((await find(t, RIDGE.slug)).availability).toBe('available')
-  expect((await mia.query(api.account.me))!.patron).toBeNull()
+})
+
+test('one account can register as both, in either order', async () => {
+  for (const artistFirst of [true, false]) {
+    const t = await seeded()
+    const sam = await signIn(t, 'sam@example.com')
+    const register = [
+      () => sam.mutation(api.studio.saveProfile, profile),
+      () => sam.mutation(api.collection.saveDetails, details),
+    ]
+    for (const step of artistFirst ? register : register.reverse()) await step()
+
+    expect(await sam.query(api.account.me)).toMatchObject({
+      artist: { slug: 'sam' },
+      patron: details,
+    })
+    await sam.mutation(api.studio.startUpload)
+    await sam.mutation(api.orders.start, RIDGE)
+    expect(await sam.query(api.collection.mine)).toHaveLength(1)
+  }
+})
+
+test('nobody can buy their own work', async () => {
+  const t = await seeded()
+  const mia = await artist(t, 'mia@example.com', 'Mia Okoro')
+  await mia.mutation(api.collection.saveDetails, details)
+  const storageId = await t.run((ctx) =>
+    ctx.storage.store(new Blob(['picture'], { type: 'image/png' })),
+  )
+  await mia.mutation(api.studio.addWork, {
+    work,
+    image: { storageId, width: 10, height: 10 },
+  })
+  const own = { slug: 'low-tide' }
+  await expect(mia.mutation(api.orders.start, own)).rejects.toThrow('your own')
+  await (await patron(t)).mutation(api.orders.start, own)
+  expect((await find(t, own.slug)).availability).toBe('reserved')
 })
 
 test('nobody can buy without signing in', async () => {
@@ -104,7 +134,7 @@ test('an artist from before patrons existed is still an artist', async () => {
   })
 })
 
-test('the gallery’s controls work from either side, or neither', async () => {
+test('the gallery’s controls work whatever the account registered as', async () => {
   for (const side of ['neither', 'artist', 'patron']) {
     const t = await seeded()
     const boss = await signIn(t, 'boss@example.com')

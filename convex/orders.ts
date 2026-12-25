@@ -40,6 +40,11 @@ export const start = mutation({
       throw new ConvexError('Someone got there first. This one isn’t for sale now.')
     }
 
+    const artist = await ctx.db.get(artwork.artistId)
+    if (artist?.userId === patron.userId) {
+      throw new ConvexError('This one is your own work.')
+    }
+
     const holdEndsAt = Date.now() + HOLD_MS
     const orderId = await ctx.db.insert('orders', {
       artworkId: artwork._id,

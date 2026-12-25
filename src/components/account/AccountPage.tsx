@@ -1,10 +1,7 @@
 import { useAuthActions } from '@convex-dev/auth/react'
-import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { Box, Button, Container, Inline, NavLink, Notice } from '#/ui'
 import type { Me } from './useMe'
-
-const link =
-  'py-2 underline-offset-[0.4em] hover:underline aria-[current=page]:underline'
 
 /**
  * The frame around every signed-in page. Each side has its own links, and a way
@@ -20,80 +17,62 @@ export function AccountPage({
   children: ReactNode
 }) {
   const { signOut } = useAuthActions()
+  const exact = { exact: true }
   return (
-    <main className="page pt-6 sm:pt-10">
-      <nav
+    <Container component="main" sx={{ pt: { xs: 2, sm: 3 } }}>
+      <Inline
+        component="nav"
         aria-label="Your account"
-        className="flex flex-wrap gap-x-6 text-grey"
+        sx={{ gap: 0.5, mx: { xs: -1.25, sm: -1.75 } }}
       >
         {side === 'artist' && me.artist && (
           <>
-            <Link to="/studio" activeOptions={{ exact: true }} className={link}>
+            <NavLink to="/studio" activeOptions={exact}>
               Your work
-            </Link>
-            <Link to="/studio/profile" className={link}>
-              Your page
-            </Link>
+            </NavLink>
+            <NavLink to="/studio/profile">Your page</NavLink>
             {me.artist.payouts && (
               <>
-                <Link to="/studio/sales" className={link}>
-                  Your sales
-                </Link>
-                <Link to="/studio/payouts" className={link}>
-                  Getting paid
-                </Link>
+                <NavLink to="/studio/sales">Your sales</NavLink>
+                <NavLink to="/studio/payouts">Getting paid</NavLink>
               </>
             )}
           </>
         )}
         {side === 'patron' && me.patron && (
           <>
-            <Link
-              to="/collection"
-              activeOptions={{ exact: true }}
-              className={link}
-            >
+            <NavLink to="/collection" activeOptions={exact}>
               Your collection
-            </Link>
-            {me.canTrade && (
-              <Link to="/collection/bids" className={link}>
-                Your bids
-              </Link>
-            )}
-            <Link to="/collection/details" className={link}>
-              Your details
-            </Link>
+            </NavLink>
+            {me.canTrade && <NavLink to="/collection/bids">Your bids</NavLink>}
+            <NavLink to="/collection/details">Your details</NavLink>
           </>
         )}
         {side !== 'artist' && me.artist && (
-          <Link to="/studio" className={link}>
-            Your studio
-          </Link>
+          <NavLink to="/studio">Your studio</NavLink>
         )}
         {side !== 'patron' && me.patron && (
-          <Link to="/collection" className={link}>
-            Your collection
-          </Link>
+          <NavLink to="/collection">Your collection</NavLink>
         )}
-        {me.isAdmin && (
-          <Link to="/manage" className={link}>
-            Manage the gallery
-          </Link>
-        )}
-        <button
-          type="button"
+        {me.isAdmin && <NavLink to="/manage">Manage the gallery</NavLink>}
+        <Button
+          color="inherit"
           onClick={() => void signOut()}
-          className="ml-auto cursor-pointer py-2 hover:underline"
+          sx={{ ml: 'auto', color: 'text.secondary' }}
         >
           Sign out
-        </button>
-      </nav>
-      {side === 'artist' && me.artist?.hidden && (
-        <p className="mt-6 border border-black p-4">
-          The gallery has taken your page down, so none of your work shows.
-        </p>
-      )}
-      <div className="mt-8 sm:mt-12">{children}</div>
-    </main>
+        </Button>
+      </Inline>
+      <Box sx={{ py: { xs: 4, sm: 6 } }}>
+        {side === 'artist' && me.artist?.hidden && (
+          <Box sx={{ mb: 5 }}>
+            <Notice>
+              The gallery has taken your page down, so none of your work shows.
+            </Notice>
+          </Box>
+        )}
+        {children}
+      </Box>
+    </Container>
   )
 }

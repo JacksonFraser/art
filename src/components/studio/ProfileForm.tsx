@@ -1,8 +1,8 @@
 import { useMutation } from 'convex/react'
-import { Field, Problem, TextArea } from '#/components/Field'
-import { useSubmit } from '#/lib/submit'
+import { Field, Form } from '#/ui'
 import { api } from '#convex/_generated/api'
 
+/** An artist's page. The first save registers them. */
 export function ProfileForm({
   profile,
   onSaved,
@@ -11,22 +11,16 @@ export function ProfileForm({
   onSaved?: () => void
 }) {
   const save = useMutation(api.studio.saveProfile)
-  const { busy, problem, submit } = useSubmit()
-
   return (
-    <form
-      className="mt-10 grid max-w-xl gap-8"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        void submit(async () => {
-          await save({
-            name: String(form.get('name')),
-            location: String(form.get('location')) || undefined,
-            bio: String(form.get('bio')),
-          })
-          onSaved?.()
+    <Form
+      submit={profile ? 'Save' : 'Register'}
+      onSubmit={async ({ text }) => {
+        await save({
+          name: text('name'),
+          location: text('location') || undefined,
+          bio: text('bio'),
         })
+        onSaved?.()
       }}
     >
       <Field
@@ -45,17 +39,15 @@ export function ProfileForm({
         defaultValue={profile?.location}
         hint="A town or region is enough."
       />
-      <TextArea
+      <Field
         label="About you and your work"
         name="bio"
         required
+        multiline
+        minRows={4}
         maxLength={1000}
         defaultValue={profile?.bio}
       />
-      <Problem>{problem}</Problem>
-      <button disabled={busy} className="button justify-self-start">
-        {busy ? 'Saving…' : profile ? 'Save' : 'Register'}
-      </button>
-    </form>
+    </Form>
   )
 }

@@ -2,8 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useAction } from 'convex/react'
 import { useEffect } from 'react'
 import { useMe } from '#/components/account/useMe'
-import { Problem } from '#/components/Field'
-import { useSubmit } from '#/lib/submit'
+import { ActionButton, Box, PageTitle, READABLE, Section } from '#/ui'
 import { api } from '#convex/_generated/api'
 
 export const Route = createFileRoute('/_account/studio/payouts')({
@@ -31,7 +30,6 @@ function GettingPaid() {
   const me = useMe()
   const check = useAction(api.payouts.check)
   const setUp = useAction(api.payouts.setUp)
-  const { busy, problem, submit } = useSubmit()
 
   const payouts = me?.artist?.payouts
   // Stripe sends people back here, so see what has changed.
@@ -41,46 +39,41 @@ function GettingPaid() {
   }, [started, check])
 
   if (!me?.artist) return null
-  if (!payouts) return <p className="text-lg">Payments aren’t connected yet.</p>
+  if (!payouts) {
+    return <PageTitle title="Getting paid" lead="Payments aren’t connected yet." />
+  }
 
   const { standing, button } = words[payouts]
   return (
     <>
-      <h1 className="text-4xl leading-none sm:text-6xl">Getting paid</h1>
-      <p className="mt-6 max-w-prose text-lg">{standing}</p>
-      <div className="mt-8 grid gap-6">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() =>
-            submit(async () => window.location.assign(await setUp()))
-          }
-          className={
-            payouts === 'ready'
-              ? 'text-link cursor-pointer justify-self-start'
-              : 'button justify-self-start'
-          }
+      <PageTitle title="Getting paid" lead={standing} />
+      <ActionButton
+        size="large"
+        variant={payouts === 'ready' ? 'outlined' : 'contained'}
+        onAction={async () => window.location.assign(await setUp())}
+      >
+        {button}
+      </ActionButton>
+      <Section title="How a sale goes">
+        <Box
+          component="ol"
+          sx={{ m: 0, pl: 3, maxWidth: READABLE, '& > li': { mb: 1.5, pl: 1 } }}
         >
-          {busy ? 'Opening…' : button}
-        </button>
-        <Problem>{problem}</Problem>
-      </div>
-      <h2 className="mt-16 text-2xl">How a sale goes</h2>
-      <ol className="mt-6 grid max-w-prose list-decimal gap-3 pl-6">
-        <li>
-          The buyer pays the gallery. You’ll find their address under Your
-          sales.
-        </li>
-        <li>
-          You send the work and mark it as sent. If that hasn’t happened within
-          30 days, the buyer gets their money back.
-        </li>
-        <li>
-          Once it arrives, you’re paid the price minus the gallery’s share. If
-          the buyer says nothing, it counts as arrived 14 days after you sent
-          it.
-        </li>
-      </ol>
+          <li>
+            The buyer pays the gallery. You’ll find their address under Your
+            sales.
+          </li>
+          <li>
+            You send the work and mark it as sent. If that hasn’t happened
+            within 30 days, the buyer gets their money back.
+          </li>
+          <li>
+            Once it arrives, you’re paid the price minus the gallery’s share. If
+            the buyer says nothing, it counts as arrived 14 days after you sent
+            it.
+          </li>
+        </Box>
+      </Section>
     </>
   )
 }

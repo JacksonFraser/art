@@ -1,40 +1,50 @@
+import Chip from '@mui/material/Chip'
+import type { ReactNode } from 'react'
 import type { Artwork } from '#/lib/gallery'
 import { formatPrice } from '#/lib/gallery'
+import { Box } from '#/ui'
 
-/** Galleries put a dot beside a sold work, and half a dot while it's held. */
-export function SaleStatus({
-  artwork: { availability, priceCents, auction },
-}: {
-  artwork: Artwork
-}) {
+/** The price, or why it hasn't got one. */
+export function SaleStatus({ artwork }: { artwork: Artwork }) {
+  const { availability, priceCents, auction } = artwork
   switch (availability) {
     case 'available':
       return priceCents === undefined ? null : (
-        <span>{formatPrice(priceCents)}</span>
+        <Price>{formatPrice(priceCents)}</Price>
       )
     case 'auction':
-      if (!auction) return <span>Auction ending</span>
+      if (!auction) return <Price>Auction ending</Price>
       return (
-        <span>
+        <Price>
           {auction.bidCount > 0 ? 'Bid of ' : 'Bids from '}
           {formatPrice(auction.priceCents)}
-        </span>
+        </Price>
       )
     case 'reserved':
-      return (
-        <span className="inline-flex items-center gap-[0.4em]">
-          <span className="size-[0.6em] rounded-full border border-black bg-linear-to-r from-black from-50% to-white to-50%" />
-          On hold
-        </span>
-      )
+      return <State variant="outlined">On hold</State>
     case 'sold':
-      return (
-        <span className="inline-flex items-center gap-[0.4em]">
-          <span className="size-[0.6em] rounded-full bg-black" />
-          Sold
-        </span>
-      )
+      return <State variant="filled">Sold</State>
     case 'notForSale':
-      return <span className="text-grey">Not for sale</span>
+      return <Box sx={{ color: 'text.secondary' }}>Not for sale</Box>
   }
 }
+
+const Price = ({ children }: { children: ReactNode }) => (
+  <Box sx={{ color: 'text.primary', fontWeight: 500 }}>{children}</Box>
+)
+
+const State = ({
+  variant,
+  children,
+}: {
+  variant: 'filled' | 'outlined'
+  children: string
+}) => (
+  <Chip
+    size="small"
+    color={variant === 'filled' ? 'primary' : undefined}
+    variant={variant}
+    label={children}
+    sx={{ display: 'flex', width: 'fit-content', mt: 0.75 }}
+  />
+)

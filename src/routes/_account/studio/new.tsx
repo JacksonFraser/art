@@ -3,6 +3,7 @@ import { useMutation } from 'convex/react'
 import { WorkForm } from '#/components/studio/WorkForm'
 import { preparePicture } from '#/lib/picture'
 import { PictureError } from '#/lib/submit'
+import { PageTitle } from '#/ui'
 import { api } from '#convex/_generated/api'
 
 export const Route = createFileRoute('/_account/studio/new')({ component: NewWork })
@@ -14,7 +15,7 @@ function NewWork() {
 
   return (
     <>
-      <h1 className="text-4xl leading-none sm:text-6xl">Add an artwork</h1>
+      <PageTitle title="Add an artwork" />
       <WorkForm
         onSave={async (work, picture) => {
           if (!picture) throw new PictureError('Choose a picture first.')

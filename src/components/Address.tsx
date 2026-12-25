@@ -1,3 +1,5 @@
+import { Typography } from '#/ui'
+
 interface Delivery {
   name: string
   line1: string
@@ -10,12 +12,11 @@ interface Delivery {
 export function Address({ to }: { to: Delivery }) {
   const town = [to.city, to.state, to.postcode].filter(Boolean).join(' ')
   return (
-    <address className="not-italic">
-      {[to.name, to.line1, to.line2, town].filter(Boolean).map((line, i) => (
-        <span key={i} className="block">
-          {line}
-        </span>
-      ))}
-    </address>
+    <Typography
+      component="address"
+      sx={{ fontStyle: 'normal', whiteSpace: 'pre-line' }}
+    >
+      {[to.name, to.line1, to.line2, town].filter(Boolean).join('\n')}
+    </Typography>
   )
 }

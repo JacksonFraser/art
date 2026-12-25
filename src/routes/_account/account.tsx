@@ -1,10 +1,11 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { AccountPage } from '#/components/account/AccountPage'
 import { Opening } from '#/components/account/Opening'
 import { GoogleButton, GoogleProblem } from '#/components/account/SignIn'
 import { useMe } from '#/components/account/useMe'
 import { pageTitle } from '#/lib/gallery'
+import { ButtonLink, Page, PageTitle, Split, Stack, Typography } from '#/ui'
 
 export const Route = createFileRoute('/_account/account')({
   head: () => ({ meta: [{ title: pageTitle('Account') }] }),
@@ -18,67 +19,79 @@ function Account() {
 
   if (me === null) {
     return (
-      <main className="page pt-10 sm:pt-16">
-        <Heading>Sign in</Heading>
+      <Page
+        title="Sign in"
+        lead="You sign in with Google either way. One Google account can be both, and you register for each separately."
+      >
         <GoogleProblem />
-        <Doors
-          artist={
+        <Split>
+          <Door {...artists}>
             <GoogleButton returnTo="/studio">Sign in as an artist</GoogleButton>
-          }
-          patron={
+          </Door>
+          <Door {...patrons}>
             <GoogleButton returnTo="/collection">
               Sign in as a patron
             </GoogleButton>
-          }
-        />
-        <p className="mt-10 max-w-prose text-sm text-grey">
-          You sign in with Google either way. One Google account can be both,
-          and you register for each separately.
-        </p>
-      </main>
+          </Door>
+        </Split>
+      </Page>
     )
   }
 
   return (
     <AccountPage me={me}>
-      <Heading>Your account</Heading>
-      <Doors
-        artist={
-          <Link to="/studio" className="button inline-block">
+      <PageTitle title="Your account" />
+      <Split>
+        <Door {...artists}>
+          <ButtonLink to="/studio" size="large">
             {me.artist ? 'Open your studio' : 'Register as an artist'}
-          </Link>
-        }
-        patron={
-          <Link to="/collection" className="button inline-block">
+          </ButtonLink>
+        </Door>
+        <Door {...patrons}>
+          <ButtonLink to="/collection" size="large">
             {me.patron ? 'Open your collection' : 'Register as a patron'}
-          </Link>
-        }
-      />
+          </ButtonLink>
+        </Door>
+      </Split>
     </AccountPage>
   )
 }
 
-const Heading = ({ children }: { children: string }) => (
-  <h1 className="text-4xl leading-none sm:text-6xl">{children}</h1>
-)
+const artists = {
+  name: 'Artists',
+  about: 'Hang your own work, set your prices and sell it.',
+}
+const patrons = {
+  name: 'Patrons',
+  about: 'Buy straight from the artist, and keep it all in your collection.',
+}
 
-function Doors({ artist, patron }: { artist: ReactNode; patron: ReactNode }) {
+function Door({
+  name,
+  about,
+  children,
+}: {
+  name: string
+  about: string
+  children: ReactNode
+}) {
   return (
-    <div className="mt-10 grid gap-14 border-t border-hairline pt-10 sm:mt-16 sm:pt-14 lg:grid-cols-2 lg:gap-24">
-      <section>
-        <h2 className="text-3xl sm:text-4xl">Artists</h2>
-        <p className="mt-4 mb-8 max-w-prose text-lg">
-          Hang your own work, set your prices and sell it.
-        </p>
-        {artist}
-      </section>
-      <section>
-        <h2 className="text-3xl sm:text-4xl">Patrons</h2>
-        <p className="mt-4 mb-8 max-w-prose text-lg">
-          Buy straight from the artist, and keep it all in your collection.
-        </p>
-        {patron}
-      </section>
-    </div>
+    <Stack
+      component="section"
+      sx={{
+        height: 1,
+        alignItems: 'flex-start',
+        gap: 2,
+        p: { xs: 3, sm: 5 },
+        borderRadius: 2,
+        bgcolor: 'action.hover',
+      }}
+    >
+      <Typography variant="h2">{name}</Typography>
+      <Typography variant="subtitle1" sx={{ mb: 3, flex: 1 }}>
+        {about}
+      </Typography>
+      {children}
+    </Stack>
   )
 }

@@ -1,9 +1,17 @@
 import type { FunctionArgs } from 'convex/server'
 import { useEffect, useState } from 'react'
-import { Field, Problem, Select, TextArea } from '#/components/Field'
 import type { Availability, Medium } from '#/lib/gallery'
 import { mediums } from '#/lib/gallery'
-import { useSubmit } from '#/lib/submit'
+import {
+  Box,
+  Field,
+  Form,
+  Muted,
+  Stack,
+  Tick,
+  Together,
+  Typography,
+} from '#/ui'
 import type { api } from '#convex/_generated/api'
 
 export type WorkDetails = FunctionArgs<typeof api.studio.updateWork>['work']
@@ -18,54 +26,31 @@ export function WorkForm({
   availability?: Availability
   onSave: (details: WorkDetails, picture: File | null) => Promise<void>
 }) {
-  const { busy, problem, submit } = useSubmit()
   const [picture, setPicture] = useState<File | null>(null)
   const priceIsFixed = availability === 'sold' || availability === 'reserved'
 
   return (
-    <form
-      className="mt-10 grid max-w-xl gap-8"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        const text = (name: string) => String(form.get(name) ?? '')
-        const price = text('price')
-        void submit(() =>
-          onSave(
-            {
-              title: text('title'),
-              description: text('description'),
-              medium: text('medium') as Medium,
-              materials: text('materials'),
-              year: Number(text('year')),
-              widthCm: Number(text('widthCm')),
-              heightCm: Number(text('heightCm')),
-              alt: text('alt'),
-              published: form.has('published'),
-              priceCents: priceIsFixed
-                ? work?.priceCents
-                : price
-                  ? Math.round(Number(price) * 100)
-                  : undefined,
-            },
-            picture,
-          ),
+    <Form
+      submit={work ? 'Save' : 'Hang it'}
+      onSubmit={({ text, cents, ticked }) =>
+        onSave(
+          {
+            title: text('title'),
+            description: text('description'),
+            medium: text('medium') as Medium,
+            materials: text('materials'),
+            year: Number(text('year')),
+            widthCm: Number(text('widthCm')),
+            heightCm: Number(text('heightCm')),
+            alt: text('alt'),
+            published: ticked('published'),
+            priceCents: priceIsFixed ? work?.priceCents : cents('price'),
+          },
+          picture,
         )
-      }}
+      }
     >
-      {!work && (
-        <div>
-          <Field
-            label="Picture"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            required
-            onChange={(event) => setPicture(event.target.files?.[0] ?? null)}
-            hint="One straight photo of the whole work. The location your camera saves is removed."
-          />
-          {picture && <Chosen picture={picture} />}
-        </div>
-      )}
+      {!work && <PicturePicker picture={picture} onPick={setPicture} />}
       <Field
         label="Title"
         name="title"
@@ -73,29 +58,23 @@ export function WorkForm({
         maxLength={120}
         defaultValue={work?.title}
       />
-      <TextArea
+      <Field
         label="Description"
         name="description"
         required
+        multiline
+        minRows={4}
         maxLength={2000}
         defaultValue={work?.description}
       />
-      <div className="grid gap-8 sm:grid-cols-2">
-        <Select
+      <Together widths="1fr 1fr">
+        <Field
           label="Kind of work"
           name="medium"
           required
+          options={mediums}
           defaultValue={work?.medium ?? ''}
-        >
-          <option value="" disabled>
-            Choose one
-          </option>
-          {Object.entries(mediums).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </Select>
+        />
         <Field
           label="Made of"
           name="materials"
@@ -104,8 +83,8 @@ export function WorkForm({
           defaultValue={work?.materials}
           hint="Such as oil on linen."
         />
-      </div>
-      <div className="grid grid-cols-3 gap-6 sm:gap-8">
+      </Together>
+      <Together widths="1fr 1fr 1fr">
         <Field
           label="Year"
           name="year"
@@ -118,8 +97,8 @@ export function WorkForm({
           name="widthCm"
           type="number"
           required
-          min="0.1"
-          step="0.1"
+          min={0.1}
+          step={0.1}
           defaultValue={work?.widthCm}
         />
         <Field
@@ -127,17 +106,17 @@ export function WorkForm({
           name="heightCm"
           type="number"
           required
-          min="0.1"
-          step="0.1"
+          min={0.1}
+          step={0.1}
           defaultValue={work?.heightCm}
         />
-      </div>
+      </Together>
       <Field
         label="Price in Australian dollars"
         name="price"
         type="number"
-        min="1"
-        step="0.01"
+        min={1}
+        step={0.01}
         disabled={priceIsFixed}
         defaultValue={work?.priceCents && work.priceCents / 100}
         hint={
@@ -153,29 +132,68 @@ export function WorkForm({
         defaultValue={work?.alt}
         hint="Read aloud to people who can’t see it."
       />
-      <label className="flex cursor-pointer items-center gap-3">
-        <input
-          type="checkbox"
-          name="published"
-          defaultChecked={work?.published ?? true}
-          className="size-5 accent-black"
-        />
-        Show it in the gallery
-      </label>
-      <Problem>{problem}</Problem>
-      <button disabled={busy} className="button justify-self-start">
-        {busy ? 'Saving…' : work ? 'Save' : 'Hang it'}
-      </button>
-    </form>
+      <Tick
+        name="published"
+        label="Show it in the gallery"
+        defaultChecked={work?.published ?? true}
+      />
+    </Form>
   )
 }
 
-function Chosen({ picture }: { picture: File }) {
+/** Press it or drop a picture on it, and the picture takes its place. */
+function PicturePicker({
+  picture,
+  onPick,
+}: {
+  picture: File | null
+  onPick: (picture: File | null) => void
+}) {
   const [url, setUrl] = useState<string>()
   useEffect(() => {
+    if (!picture) return
     const preview = URL.createObjectURL(picture)
     setUrl(preview)
     return () => URL.revokeObjectURL(preview)
   }, [picture])
-  return <img src={url} alt="" className="mt-6 max-h-80" />
+
+  return (
+    <Stack
+      component="label"
+      sx={{
+        position: 'relative',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 0.5,
+        minHeight: 240,
+        p: 3,
+        border: '1px dashed',
+        borderColor: 'text.secondary',
+        borderRadius: 1,
+        bgcolor: 'action.hover',
+        textAlign: 'center',
+        '&:focus-within': { outline: 2, outlineOffset: 2 },
+      }}
+    >
+      {picture && url ? (
+        <Box component="img" src={url} alt="" sx={{ maxHeight: 320, maxWidth: 1 }} />
+      ) : (
+        <>
+          <Typography variant="subtitle2">Choose a picture</Typography>
+          <Muted variant="body2">
+            One straight photo of the whole work, as a JPEG, PNG or WebP. The
+            location your camera saves is removed.
+          </Muted>
+        </>
+      )}
+      <Box
+        component="input"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        required
+        onChange={(event) => onPick(event.currentTarget.files?.[0] ?? null)}
+        sx={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }}
+      />
+    </Stack>
+  )
 }

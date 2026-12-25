@@ -3,8 +3,7 @@ import {
   useSignInWithGoogle,
 } from '@convex-dev/auth/methods/google/react'
 import type { ReactNode } from 'react'
-import { Problem } from '#/components/Field'
-import { useSubmit } from '#/lib/submit'
+import { ActionButton, Muted, Page, Problem, READABLE, Stack } from '#/ui'
 import { api } from '#convex/_generated/api'
 
 const afterGoogle = {
@@ -23,29 +22,18 @@ export function GoogleButton({
   children?: string
 }) {
   const { signIn } = useSignInWithGoogle(api.auth)
-  const { busy, problem, submit } = useSubmit()
-
   return (
-    <>
-      <button
-        type="button"
-        disabled={busy}
-        className="button"
-        onClick={() =>
-          submit(async () => {
-            const result = await signIn({
-              redirectTo: window.location.origin + returnTo,
-            })
-            if (result.status === 'error') throw result.userError.cause
-          })
-        }
-      >
-        {children}
-      </button>
-      <div className="mt-4">
-        <Problem>{problem}</Problem>
-      </div>
-    </>
+    <ActionButton
+      size="large"
+      onAction={async () => {
+        const result = await signIn({
+          redirectTo: window.location.origin + returnTo,
+        })
+        if (result.status === 'error') throw result.userError.cause
+      }}
+    >
+      {children}
+    </ActionButton>
   )
 }
 
@@ -84,17 +72,14 @@ export function SignIn({
 }) {
   const door = doors[as]
   return (
-    <main className="page pt-10 sm:pt-16">
-      <h1 className="max-w-4xl text-4xl leading-none sm:text-6xl">
-        {door.heading}
-      </h1>
-      <p className="mt-6 mb-10 max-w-prose text-lg">{door.pitch}</p>
-      <GoogleButton returnTo={door.returnTo} />
-      <GoogleProblem />
-      <p className="mt-10 max-w-prose text-sm text-grey">{door.note}</p>
-      <p className="mt-2 text-sm text-grey">
-        {door.other} {otherDoor}
-      </p>
-    </main>
+    <Page title={door.heading} lead={door.pitch}>
+      <Stack sx={{ gap: 3, maxWidth: READABLE }}>
+        <GoogleButton returnTo={door.returnTo} />
+        <GoogleProblem />
+        <Muted variant="body2">
+          {door.note} {door.other} {otherDoor}
+        </Muted>
+      </Stack>
+    </Page>
   )
 }

@@ -1,7 +1,10 @@
 import { ConvexError } from 'convex/values'
 import { useState } from 'react'
 
-/** Run something that can fail, and keep what to tell the person if it does. */
+/**
+ * Run something that can fail, and keep what to tell the person if it does.
+ * `submit` answers whether it worked.
+ */
 export function useSubmit() {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -11,8 +14,10 @@ export function useSubmit() {
     setProblem(null)
     try {
       await work()
+      return true
     } catch (error) {
       setProblem(explain(error))
+      return false
     } finally {
       setBusy(false)
     }

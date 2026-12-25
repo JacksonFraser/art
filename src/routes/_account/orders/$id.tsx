@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useAction, useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import type { ReactNode } from 'react'
@@ -8,8 +8,7 @@ import { Opening } from '#/components/account/Opening'
 import { GoogleButton, GoogleProblem } from '#/components/account/SignIn'
 import { useMe } from '#/components/account/useMe'
 import { Address } from '#/components/Address'
-import { ConfirmButton } from '#/components/ConfirmButton'
-import { Problem, TextArea } from '#/components/Field'
+import { Countdown } from '#/components/Countdown'
 import { NotFound } from '#/components/NotFound'
 import {
   formatDate,
@@ -18,6 +17,21 @@ import {
   pageTitle,
 } from '#/lib/gallery'
 import { useSubmit } from '#/lib/submit'
+import {
+  ActionButton,
+  Button,
+  ConfirmButton,
+  Field,
+  Form,
+  Link,
+  Notice,
+  Page,
+  PageTitle,
+  Problem,
+  READABLE,
+  Stack,
+  Typography,
+} from '#/ui'
 import { api } from '#convex/_generated/api'
 
 type OrderDetails = NonNullable<FunctionReturnType<typeof api.orders.get>>
@@ -37,11 +51,10 @@ function OrderPage() {
   const order = useQuery(api.orders.get, me ? { orderId: id } : 'skip')
   if (me === null) {
     return (
-      <main className="page pt-10 sm:pt-16">
-        <h1 className="mb-10 text-4xl leading-none sm:text-6xl">Your order</h1>
+      <Page title="Your order">
         <GoogleButton returnTo={`/orders/${encodeURIComponent(id)}`} />
         <GoogleProblem />
-      </main>
+      </Page>
     )
   }
   if (!me || order === undefined) return <Opening />
@@ -62,13 +75,13 @@ function Order({ order }: { order: OrderDetails }) {
       return paid ? (
         <Confirming order={order} />
       ) : (
-        <Page order={order} heading="It’s held for you">
+        <Standing order={order} heading="It’s held for you">
           <Pay order={order} />
-        </Page>
+        </Standing>
       )
     case 'paid':
       return (
-        <Page order={order} heading="It’s yours">
+        <Standing order={order} heading="It’s yours">
           <p>
             Your payment came through, and {artist} can see where to send it.
             The gallery keeps your money until it arrives.
@@ -80,52 +93,53 @@ function Order({ order }: { order: OrderDetails }) {
             </p>
           )}
           <Trouble order={order} />
-        </Page>
+        </Standing>
       )
     case 'sent':
       return (
-        <Page order={order} heading="It’s on its way">
+        <Standing order={order} heading="It’s on its way">
           <p>
             {artist} has sent it.
             {order.tracking && ` The tracking number is ${order.tracking}.`}
           </p>
           <Arrival order={order} />
           <Trouble order={order} />
-        </Page>
+        </Standing>
       )
     case 'arrived':
       return (
-        <Page order={order} heading="It’s yours">
+        <Standing order={order} heading="It’s yours">
           <p>It has arrived, so {artist} gets paid. Enjoy it.</p>
-        </Page>
+        </Standing>
       )
     case 'expired':
     case 'cancelled':
       return (
-        <Page
+        <Standing
           order={order}
           heading={
             order.status === 'expired' ? 'The time ran out' : 'Order cancelled'
           }
         >
           <p>You haven’t been charged, and the artwork is back on sale.</p>
-        </Page>
+        </Standing>
       )
     case 'refundDue':
     case 'refunded':
       return (
-        <Page order={order} heading="You’re getting a refund">
+        <Standing order={order} heading="You’re getting a refund">
           <p>
             {order.status === 'refunded'
               ? 'All of your money is on its way back to the card you paid with. Your bank can take a week or two to show it.'
               : 'All of your money will go back to the card you paid with.'}
           </p>
-        </Page>
+        </Standing>
       )
   }
 }
 
-function Page({
+/** Where the order is up to, and what there is to do about it. */
+function Standing({
   order: { artwork, amountCents, deliverTo },
   heading,
   children,
@@ -136,50 +150,56 @@ function Page({
 }) {
   return (
     <>
-      <h1 className="text-4xl leading-none sm:text-6xl">{heading}</h1>
-      <p className="mt-6 text-lg">
-        {artwork && (
-          <Link
-            to="/artworks/$slug"
-            params={{ slug: artwork.slug }}
-            className="text-link"
-          >
-            {artwork.title}
-          </Link>
+      <PageTitle
+        title={heading}
+        lead={
+          <>
+            {artwork && (
+              <>
+                <Link to="/artworks/$slug" params={{ slug: artwork.slug }}>
+                  {artwork.title}
+                </Link>
+                {', '}
+              </>
+            )}
+            {formatPrice(amountCents)}
+          </>
+        }
+      />
+      <Stack
+        sx={{
+          gap: 3,
+          alignItems: 'flex-start',
+          maxWidth: READABLE,
+          fontSize: '1.125rem',
+          '& > p': { m: 0 },
+        }}
+      >
+        {children}
+        {deliverTo && (
+          <Stack sx={{ mt: 3, color: 'text.secondary' }}>
+            <Typography variant="subtitle2">Delivery address</Typography>
+            <Address to={deliverTo} />
+          </Stack>
         )}
-        {artwork && ', '}
-        {formatPrice(amountCents)}
-      </p>
-      <div className="mt-6 grid max-w-prose gap-6 text-lg">{children}</div>
-      {deliverTo && (
-        <div className="mt-12 text-grey">
-          <Address to={deliverTo} />
-        </div>
-      )}
+      </Stack>
     </>
   )
 }
 
 function Pay({ order: { id: orderId, payAt, payBy } }: { order: OrderDetails }) {
   const cancel = useAction(api.payments.cancel)
-  const { busy, problem, submit } = useSubmit()
   return (
     <>
-      <TimeLeft until={payBy} />
+      <Countdown until={payBy} to=" to pay" over="The time is up" />
       {payAt && (
-        <a href={payAt} className="button justify-self-start">
+        <Button href={payAt} variant="contained" size="large">
           Pay now
-        </a>
+        </Button>
       )}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => submit(() => cancel({ orderId }))}
-        className="text-link cursor-pointer justify-self-start"
-      >
+      <ActionButton variant="outlined" onAction={() => cancel({ orderId })}>
         Cancel and let it go
-      </button>
-      <Problem>{problem}</Problem>
+      </ActionButton>
     </>
   )
 }
@@ -187,34 +207,28 @@ function Pay({ order: { id: orderId, payAt, payBy } }: { order: OrderDetails }) 
 /** Their card is normally charged within seconds, and then the page changes. */
 function Won({ order }: { order: OrderDetails }) {
   const payForWin = useAction(api.payments.payForWin)
-  const { busy, problem, submit } = useSubmit()
   if (order.won === 'charging') {
     return (
-      <Page order={order} heading="You won it">
+      <Standing order={order} heading="You won it">
         <p>The gallery is charging your card. This usually takes a few seconds.</p>
-      </Page>
+      </Standing>
     )
   }
   return (
-    <Page order={order} heading="You won it">
+    <Standing order={order} heading="You won it">
       <p>
         Your bank refused the card you saved, so you haven’t been charged. Pay
         by {formatMoment(order.payBy)}, or it goes back to the artist.
       </p>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() =>
-          submit(async () =>
-            window.location.assign(await payForWin({ orderId: order.id })),
-          )
+      <ActionButton
+        size="large"
+        onAction={async () =>
+          window.location.assign(await payForWin({ orderId: order.id }))
         }
-        className="button justify-self-start"
       >
-        {busy ? 'Opening…' : 'Pay now'}
-      </button>
-      <Problem>{problem}</Problem>
-    </Page>
+        Pay now
+      </ActionButton>
+    </Standing>
   )
 }
 
@@ -228,16 +242,15 @@ function Confirming({ order }: { order: OrderDetails }) {
     // Once is enough: Stripe also tells the gallery itself.
   }, [orderId])
   return (
-    <Page order={order} heading="Confirming your payment">
+    <Standing order={order} heading="Confirming your payment">
       <p>This usually takes a few seconds.</p>
       <Problem>{problem}</Problem>
-    </Page>
+    </Standing>
   )
 }
 
 function Arrival({ order: { id: orderId, settlesAt } }: { order: OrderDetails }) {
   const confirmArrival = useMutation(api.orders.confirmArrival)
-  const { busy, problem, submit } = useSubmit()
   return (
     <>
       <p>
@@ -245,18 +258,15 @@ function Arrival({ order: { id: orderId, settlesAt } }: { order: OrderDetails })
         {settlesAt &&
           ` If you don’t say anything by ${formatDate(settlesAt)}, it counts as arrived.`}
       </p>
-      <div>
-        <ConfirmButton
-          label="It arrived"
-          question="This pays the artist, and can’t be undone."
-          confirm="Pay them"
-          keep="Not yet"
-          prominent
-          disabled={busy}
-          onConfirm={() => submit(() => confirmArrival({ orderId }))}
-        />
-      </div>
-      <Problem>{problem}</Problem>
+      <ConfirmButton
+        variant="contained"
+        size="large"
+        label="It arrived"
+        question="This pays the artist, and can’t be undone."
+        confirm="Pay them"
+        keep="Not yet"
+        onConfirm={() => confirmArrival({ orderId })}
+      />
     </>
   )
 }
@@ -264,62 +274,36 @@ function Arrival({ order: { id: orderId, settlesAt } }: { order: OrderDetails })
 function Trouble({ order: { id: orderId, ...order } }: { order: OrderDetails }) {
   const reportProblem = useMutation(api.orders.reportProblem)
   const [open, setOpen] = useState(false)
-  const { busy, problem, submit } = useSubmit()
 
   if (order.problem) {
     return (
-      <p className="border border-black p-4">
+      <Notice>
         You told the gallery: “{order.problem}” It’s keeping your money until
         this is settled.
-      </p>
+      </Notice>
     )
   }
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="text-link cursor-pointer justify-self-start"
-      >
+      <Button variant="outlined" onClick={() => setOpen(true)}>
         Something’s wrong
-      </button>
+      </Button>
     )
   }
   return (
-    <form
-      className="grid gap-6"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const said = String(new FormData(event.currentTarget).get('problem'))
-        void submit(() => reportProblem({ orderId, problem: said }))
-      }}
+    <Form
+      submit="Tell the gallery"
+      onSubmit={({ text }) => reportProblem({ orderId, problem: text('problem') })}
     >
-      <TextArea
+      <Field
         label="What’s wrong?"
         name="problem"
         required
+        multiline
+        minRows={3}
         maxLength={1000}
         hint="The gallery and the artist can both read this. Nobody is paid until it’s settled."
       />
-      <button disabled={busy} className="button justify-self-start">
-        Tell the gallery
-      </button>
-      <Problem>{problem}</Problem>
-    </form>
+    </Form>
   )
-}
-
-function TimeLeft({ until }: { until: number }) {
-  // Empty on the server, whose clock is not the reader's.
-  const [now, setNow] = useState<number>()
-  useEffect(() => {
-    setNow(Date.now())
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  if (now === undefined) return null
-
-  const seconds = Math.max(0, Math.round((until - now) / 1000))
-  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-  return <p className="text-2xl tabular-nums">{clock} left to pay</p>
 }

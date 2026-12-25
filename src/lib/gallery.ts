@@ -25,6 +25,9 @@ const dollars = new Intl.NumberFormat('en-AU', {
 
 export const formatPrice = (cents: number) => dollars.format(cents / 100)
 
+export const bids = (count: number) =>
+  count === 1 ? '1 bid' : `${count} bids`
+
 const day = new Intl.DateTimeFormat('en-AU', { dateStyle: 'long' })
 
 export const formatDate = (time: number) => day.format(time)

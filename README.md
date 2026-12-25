@@ -111,6 +111,8 @@ In a sandbox, the card `4242 4242 4242 4242` always pays, with any future date a
 - `convex/stripe.ts`: the Stripe settings and time limits.
 - `convex/model.ts`: `syncVisibility` is the one place that decides what the public can see.
 - `src/routes`: one file for each page. Everything under `_account` depends on who is signed in: `/account` has a door for each side, `/studio` is for artists and `/collection` for patrons.
+- `src/ui`: the shared parts every page is made of, such as page headings, forms, notices, cards and rows, built on [MUI](https://mui.com/material-ui/). The look is all in `theme.ts`. Pages import from `#/ui` and only say what's on them.
+- `src/components`: parts that know about the gallery, such as an artwork's card or the auction panel.
 
 A Convex function runs as one transaction, so an artwork can't be sold to two people. That covers what the 2023 version planned separate services and Kafka messages for.
 

@@ -1,13 +1,24 @@
 import { convexQuery } from '@convex-dev/react-query'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute, notFound } from '@tanstack/react-router'
-import { ArtworkGrid } from '#/components/ArtworkGrid'
-import { ArtworkImage } from '#/components/ArtworkImage'
+import { createFileRoute, notFound } from '@tanstack/react-router'
+import { ArtworkGrid } from '#/components/ArtworkCard'
 import { Auction } from '#/components/auction/Auction'
 import { NotFound } from '#/components/NotFound'
 import { SaleStatus } from '#/components/SaleStatus'
 import { ToScale } from '#/components/ToScale'
 import { formatSize, pageTitle } from '#/lib/gallery'
+import {
+  ButtonLink,
+  Container,
+  Facts,
+  Link,
+  Mat,
+  Muted,
+  Section,
+  Split,
+  Stack,
+  Typography,
+} from '#/ui'
 import { api } from '#convex/_generated/api'
 
 const buyingIsOpen = convexQuery(api.orders.buyingIsOpen, {})
@@ -52,38 +63,22 @@ function ArtworkPage() {
 
   const { artwork, description, materials, canBuy, moreByArtist } = data
   return (
-    <main className="page">
-      <ArtworkImage
-        image={artwork.image}
-        eager
-        className="mx-auto mt-4 h-auto max-h-[82svh] w-auto max-w-full sm:mt-8"
-      />
-
-      <div className="grid gap-16 pt-14 sm:pt-24 lg:grid-cols-2 lg:gap-24">
-        <div>
-          <h1 className="text-4xl leading-none sm:text-6xl">
-            {artwork.title}
-          </h1>
-          <p className="mt-4 text-lg">
-            <Link
-              to="/artists/$slug"
-              params={{ slug: artwork.artist.slug }}
-              className="text-link"
-            >
-              {artwork.artist.name}
-            </Link>
-            , {artwork.year}
-          </p>
-          <p className="mt-8 max-w-prose text-lg">{description}</p>
-          <p className="mt-8 text-grey">
-            {materials}
-            <br />
-            {formatSize(artwork)}
-          </p>
-          <div className="mt-10">
-            <p className="text-2xl">
+    <Container component="main" sx={{ py: { xs: 3, sm: 5 } }}>
+      <Split>
+        <Mat picture={artwork.image} eager />
+        <Stack sx={{ gap: 4, py: { md: 5 } }}>
+          <div>
+            <Typography variant="h1">{artwork.title}</Typography>
+            <Typography variant="subtitle1" sx={{ mt: 2 }}>
+              <Link to="/artists/$slug" params={{ slug: artwork.artist.slug }}>
+                {artwork.artist.name}
+              </Link>
+            </Typography>
+          </div>
+          <Stack sx={{ gap: 2 }}>
+            <Typography component="div" variant="h2">
               <SaleStatus artwork={artwork} />
-            </p>
+            </Typography>
             {artwork.auction && (
               <Auction
                 artwork={artwork}
@@ -93,33 +88,40 @@ function ArtworkPage() {
             )}
             {artwork.availability === 'available' &&
               (canBuy ? (
-                <Link
+                <ButtonLink
                   to="/buy/$slug"
                   params={{ slug: artwork.slug }}
-                  className="button mt-5 inline-block"
+                  size="large"
+                  sx={{ alignSelf: 'flex-start' }}
                 >
                   Buy
-                </Link>
+                </ButtonLink>
               ) : (
-                <p className="mt-1 text-grey">
+                <Muted>
                   {isOpen
                     ? 'It can be bought once the artist has set up payments.'
                     : 'Buying online isn’t open yet.'}
-                </p>
+                </Muted>
               ))}
-          </div>
-        </div>
+          </Stack>
+          <Typography variant="subtitle1">{description}</Typography>
+          <Facts
+            of={{
+              Year: artwork.year,
+              'Made of': materials,
+              Size: formatSize(artwork),
+            }}
+          />
+        </Stack>
+      </Split>
+      <Section title="On the wall" lead="Beside someone 170 cm tall.">
         <ToScale artwork={artwork} />
-      </div>
-
+      </Section>
       {moreByArtist.length > 0 && (
-        <section className="pt-24 sm:pt-40">
-          <h2 className="mb-10 text-3xl sm:mb-14 sm:text-4xl">
-            More by {artwork.artist.name}
-          </h2>
+        <Section title={`More by ${artwork.artist.name}`}>
           <ArtworkGrid artworks={moreByArtist} showArtist={false} />
-        </section>
+        </Section>
       )}
-    </main>
+    </Container>
   )
 }

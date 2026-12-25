@@ -1,6 +1,5 @@
 import { useMutation } from 'convex/react'
-import { Field, Problem } from '#/components/Field'
-import { useSubmit } from '#/lib/submit'
+import { Field, Form } from '#/ui'
 import { api } from '#convex/_generated/api'
 
 /** Who a patron is. The first save registers them. */
@@ -12,21 +11,12 @@ export function DetailsForm({
   onSaved?: () => void
 }) {
   const save = useMutation(api.collection.saveDetails)
-  const { busy, problem, submit } = useSubmit()
-
   return (
-    <form
-      className="mt-10 grid max-w-xl gap-8"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        void submit(async () => {
-          await save({
-            name: String(form.get('name')),
-            email: String(form.get('email')),
-          })
-          onSaved?.()
-        })
+    <Form
+      submit={details.name ? 'Save' : 'Register'}
+      onSubmit={async ({ text }) => {
+        await save({ name: text('name'), email: text('email') })
+        onSaved?.()
       }}
     >
       <Field
@@ -47,10 +37,6 @@ export function DetailsForm({
         defaultValue={details.email}
         hint="For receipts, and so an artist can arrange delivery."
       />
-      <Problem>{problem}</Problem>
-      <button disabled={busy} className="button justify-self-start">
-        {busy ? 'Saving…' : details.name ? 'Save' : 'Register'}
-      </button>
-    </form>
+    </Form>
   )
 }

@@ -1,5 +1,6 @@
 import authGoogle from '@convex-dev/auth/components/google/convex.config.js'
 import auth from '@convex-dev/auth/convex.config.js'
+import resend from '@convex-dev/resend/convex.config.js'
 import { defineApp } from 'convex/server'
 import { v } from 'convex/values'
 
@@ -18,10 +19,15 @@ const app = defineApp({
     STRIPE_WEBHOOK_SECRET: v.optional(v.string()),
     /** The gallery's share of each sale, such as 20. The card fee comes out of it. */
     GALLERY_CUT_PERCENT: v.optional(v.string()),
+    /** Emails start once this and EMAIL_FROM are both set. */
+    RESEND_API_KEY: v.optional(v.string()),
+    /** Who they come from, such as `Art <hello@example.com>`. */
+    EMAIL_FROM: v.optional(v.string()),
   },
 })
 
 app.use(auth)
+app.use(resend)
 
 // Google sends people back to <CONVEX_SITE_URL>/oauth/google/callback.
 app.use(authGoogle, {

@@ -33,8 +33,10 @@ type Env = {
   readonly AUTH_GOOGLE_CLIENT_ID: string;
   readonly AUTH_GOOGLE_CLIENT_SECRET: string;
   readonly BUYING: "open" | undefined;
+  readonly EMAIL_FROM: string | undefined;
   readonly GALLERY_ADMINS: string | undefined;
   readonly GALLERY_CUT_PERCENT: string | undefined;
+  readonly RESEND_API_KEY: string | undefined;
   readonly SITE_URL: string | undefined;
   readonly STRIPE_SECRET_KEY: string | undefined;
   readonly STRIPE_WEBHOOK_SECRET: string | undefined;

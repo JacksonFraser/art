@@ -1,5 +1,6 @@
 import { registerGoogleOauth } from '@convex-dev/auth/components/google/test'
 import { registerCore, sessionIdentity } from '@convex-dev/auth/test'
+import { register as registerResend } from '@convex-dev/resend/test'
 import { convexTest } from 'convex-test'
 import Stripe from 'stripe'
 import { vi } from 'vitest'
@@ -15,6 +16,7 @@ export function empty() {
   const t = convexTest(schema, modules)
   registerCore(t)
   registerGoogleOauth(t)
+  registerResend(t)
   return t
 }
 
@@ -97,6 +99,35 @@ export async function payable(t: Gallery) {
     }
   })
   return t
+}
+
+export const WORK = {
+  title: 'Low Tide',
+  description: 'The flats at six in the morning.',
+  medium: 'painting' as const,
+  materials: 'Oil on board',
+  year: 2025,
+  widthCm: 40,
+  heightCm: 30,
+  alt: '',
+  published: true,
+  priceCents: 50000,
+}
+
+/** Mia, who can be paid, with one work that she'd sell outright for $500. */
+export async function seller(t: Gallery, stripe: FakeStripe) {
+  const mia = await artist(t, 'mia@example.com', 'Mia Okoro')
+  await mia.action(api.payouts.setUp)
+  for (const account of stripe.accounts.values()) account.ready = true
+  await mia.action(api.payouts.check)
+  const storageId = await t.run((ctx) =>
+    ctx.storage.store(new Blob(['picture'], { type: 'image/jpeg' })),
+  )
+  const artworkId = await mia.mutation(api.studio.addWork, {
+    work: WORK,
+    image: { storageId, width: 1200, height: 900 },
+  })
+  return { mia, artworkId }
 }
 
 /** Start an order and say which one it is. */

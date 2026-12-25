@@ -22,11 +22,16 @@ export const patronOf = (ctx: QueryCtx, userId: Id<'users'>) =>
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .unique()
 
-export function isAdmin(user: { email?: string }) {
-  if (!user.email) return false
-  const admins = (env.GALLERY_ADMINS ?? '').toLowerCase().split(',')
-  return admins.some((admin) => admin.trim() === user.email!.toLowerCase())
-}
+/** Who runs the gallery, as set in GALLERY_ADMINS. */
+export const adminEmails = () =>
+  (env.GALLERY_ADMINS ?? '')
+    .toLowerCase()
+    .split(',')
+    .map((email) => email.trim())
+    .filter(Boolean)
+
+export const isAdmin = ({ email }: { email?: string }) =>
+  email !== undefined && adminEmails().includes(email.toLowerCase())
 
 export async function requireUser(ctx: QueryCtx) {
   const user = await currentUser(ctx)

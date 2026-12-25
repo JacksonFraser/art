@@ -95,6 +95,25 @@ Do this in a [sandbox](https://docs.stripe.com/sandboxes) first, where the money
 
 In a sandbox, the card `4242 4242 4242 4242` always pays, with any future date and any code. Buying takes two Google accounts, because nobody can buy their own work.
 
+## Emails
+
+People hear by email when something needs them or their money moves. [Resend](https://resend.com/docs) sends them, through [Convex's component](https://www.convex.dev/components/resend), which queues each one and tries again if Resend doesn't answer. All the words are in `convex/emails.ts`.
+
+- **Patrons:** a payment came through, their work was sent, or they were refunded. Bidders hear that someone bid more, that they won, that their card was refused, or that the gallery stopped the auction.
+- **Artists:** a work sold, has a problem, was paid out or was refunded, or an auction ended without a sale.
+- **The gallery** (`GALLERY_ADMINS`): a patron reported a problem.
+
+Nothing is sent until these are set up, and everything else works without them.
+
+1. Open a Resend account. The free plan covers 3,000 emails a month, 100 a day at most.
+2. Add a [domain](https://resend.com/domains) the gallery owns, and the DNS records it asks for. The `vercel.app` address can't be used. Without a domain, Resend only sends to the account's own address.
+3. Make an [API key](https://resend.com/api-keys) with **Sending access** to that domain only.
+4. Put these in Convex, and nowhere else:
+   - `RESEND_API_KEY`: the key from step 3.
+   - `EMAIL_FROM`: who the emails come from, such as `Art <hello@your-domain>`.
+
+Convex keeps a copy of each email for 30 days, then deletes it.
+
 ## How it fits together
 
 - `convex/schema.ts`: people, artists, patrons, artworks and orders.
@@ -108,6 +127,7 @@ In a sandbox, the card `4242 4242 4242 4242` always pays, with any future date a
 - `convex/auctions.ts`: starting an auction, bidding, and picking the winner. `convex/cards.ts` is the card a bidder saves.
 - `convex/payouts.ts`: an artist setting up how they get paid.
 - `convex/sales.ts`: what artists see and do once a work has sold.
+- `convex/emails.ts`: who is told what, and in which words. `convex/letters.ts` is how an email looks.
 - `convex/stripe.ts`: the Stripe settings and time limits.
 - `convex/model.ts`: `syncVisibility` is the one place that decides what the public can see.
 - `src/routes`: one file for each page. Everything under `_account` depends on who is signed in: `/account` has a door for each side, `/studio` is for artists and `/collection` for patrons.
@@ -119,7 +139,7 @@ A Convex function runs as one transaction, so an artwork can't be sold to two pe
 ## Before it opens
 
 - **Stripe.** Payments have only been tested against a pretend Stripe (`tests/fakeStripe.ts`). Go through a whole sale and a whole auction in a sandbox, and then one real small one.
-- **Emails.** Nobody is told by email that something sold, was sent or was refunded, or that they were outbid or won an auction. They see it when they sign in.
+- **Emails.** They've only been tested against a pretend Resend (`tests/fakeResend.ts`). Set them up as above, then check that each side hears about a sandbox sale. An artist isn't reminded when the 30 days to send a work are running out.
 - **Delivery.** Only to Australia, and it's part of the price. Nothing works out postage.
 - **Rules.** There are no terms of use, refund or privacy pages.
 - **Auction licences.** Some states license auctioneers, and Western Australia, Queensland and the Northern Territory covered art when a 2021 WA government paper compared them. Get advice on whether that takes in the gallery.

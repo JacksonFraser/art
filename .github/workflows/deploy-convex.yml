@@ -21,6 +21,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # The deploy key is saved in this GitHub environment.
+    environment: prod
     timeout-minutes: 15
     env:
       DO_NOT_TRACK: '1'

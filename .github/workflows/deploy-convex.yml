@@ -37,16 +37,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-      # Temporary: is the key saved in another place? Prints true or false only.
-      - name: Look for the key
-        run: |
-          echo "secret CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY != '' }}"
-          echo "variable CONVEX_DEPLOY_KEY: ${{ vars.CONVEX_DEPLOY_KEY != '' }}"
-          echo "secret CONVEX_DEPLOYMENT_KEY: ${{ secrets.CONVEX_DEPLOYMENT_KEY != '' }}"
-          echo "secret CONVEX_KEY: ${{ secrets.CONVEX_KEY != '' }}"
-          echo "secret CONVEX_DEPLOY: ${{ secrets.CONVEX_DEPLOY != '' }}"
-          echo "secret CONVEX: ${{ secrets.CONVEX != '' }}"
-
       # First deploy only: a deploy replaces whatever functions are there.
       - name: Check the project is empty
         run: node .github/scripts/check-empty.mjs

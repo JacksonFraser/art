@@ -6,7 +6,7 @@ It runs on Node, with [TanStack Start](https://tanstack.com/start) for the pages
 
 ## Set it up
 
-You need Node 22.12 or later.
+You need Node 24.
 
 1. **Start Convex.** This makes the backend and writes its address to `.env.local`. It can run on your computer without an account. It stops and asks for the Google settings, which come next.
 
@@ -41,7 +41,7 @@ The gallery is then at http://localhost:3000. `npm test` checks the rules, and `
 
 ## The live backend
 
-A push to `gallery-first-version` that changes `convex/` tests the code and puts it on the live Convex project (`.github/workflows/deploy-convex.yml`). The deploy key is the secret `CONVEX_DEPLOY_KEY` in the GitHub environment `prod`. Runs from pull requests never get it, and the logs are public, so never print a setting's value there.
+A push to `master` or `gallery-first-version` that changes `convex/` tests the code and puts it on the live Convex project (`.github/workflows/deploy-convex.yml`). The deploy key is the secret `CONVEX_DEPLOY_KEY` in the GitHub environment `prod`. Runs from pull requests never get it, and the logs are public, so never print a setting's value there.
 
 - The live address is `https://colorful-stork-59.convex.cloud`.
 - The live redirect URI for Google is `https://colorful-stork-59.convex.site/oauth/google/callback`.
@@ -49,11 +49,15 @@ A push to `gallery-first-version` that changes `convex/` tests the code and puts
 
 ## Put the website online
 
-`render.yaml` describes the website for [Render](https://render.com/docs/blueprint-spec). Applying it from the Render dashboard creates the site, and later pushes to the branch update it.
+The site runs on [Vercel](https://vercel.com/docs/frameworks/full-stack/tanstack-start). `vercel.json` picks the framework and a region, so importing the repo needs one environment variable, for Production and Preview:
+
+- `VITE_CONVEX_URL`: `https://colorful-stork-59.convex.cloud`. It isn't a secret. Every visitor's browser connects to it.
+
+Vercel builds production from `master`. Its free plan is for personal and non-commercial sites only, so move to Pro before setting `BUYING`.
 
 Then set these in the Convex dashboard, under the production environment variables:
 
-- `SITE_URL`: the site's full address, with no slash at the end. Google sign-in fails until it matches, because people are only ever sent back there. Change it again if the site moves to its own domain.
+- `SITE_URL`: the site's full address, with no slash at the end. Google sign-in fails until it matches, because people are only ever sent back there, so sign-in doesn't work on Vercel's preview addresses. Change it if the site moves to its own domain. Google needs no change, because it sends people to Convex first.
 - `GALLERY_ADMINS`: the Google address that can hide and remove work. Set it before strangers can join.
 
 ## How it fits together

@@ -9,7 +9,6 @@ on:
       - 'convex/**'
       - 'package-lock.json'
       - '.github/workflows/deploy-convex.yml'
-      - '.github/scripts/**'
 
 permissions:
   contents: read
@@ -58,8 +57,10 @@ jobs:
       - name: Generated code matches the repo
         run: git diff --exit-code -- convex/_generated
 
-      # Temporary: one test against the live server, which clears up after itself.
-      - name: Test the live server
-        run: node .github/scripts/live-check.mjs
+      - name: List what is live, by name only
+        run: |
+          echo "Tables:" && npx convex data
+          echo "Settings:" && npx convex env list --names-only
+          echo "Functions:" && npx convex function-spec | jq -r '.functions[].identifier // empty'
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}

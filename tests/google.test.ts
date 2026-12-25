@@ -21,6 +21,8 @@ test('signing in sends people to Google and only back to this site', async () =>
   expect(google.searchParams.get('redirect_uri')).toBe(
     'https://test.convex.site/oauth/google/callback',
   )
+  // Without this, Google signs the same person straight back in.
+  expect(google.searchParams.get('prompt')).toBe('select_account')
 
   await expect(
     t.mutation(api.auth.startSignInWithGoogle, {

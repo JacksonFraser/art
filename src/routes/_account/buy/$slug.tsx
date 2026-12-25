@@ -9,6 +9,7 @@ import {
 import { useMutation } from 'convex/react'
 import { DetailsForm } from '#/components/account/DetailsForm'
 import { GoogleButton, GoogleProblem } from '#/components/account/SignIn'
+import { SwitchAccount } from '#/components/account/SwitchAccount'
 import { useMe } from '#/components/account/useMe'
 import { ArtworkImage } from '#/components/ArtworkImage'
 import { Problem } from '#/components/Field'
@@ -110,14 +111,13 @@ function Checkout({ slug }: { slug: string }) {
   }
   if (me.artist) {
     return (
-      <p className="max-w-prose border border-black p-4">
-        You’re signed in as an artist, and artists only sell. To buy, sign out
-        in{' '}
-        <Link to="/studio" className="text-link">
-          your studio
-        </Link>{' '}
-        and use another Google account.
-      </p>
+      <>
+        <p className="mb-6 max-w-prose text-lg">
+          This Google account is an artist’s, so it can’t buy. Patrons need an
+          account of their own.
+        </p>
+        <SwitchAccount />
+      </>
     )
   }
   if (!me.patron) {

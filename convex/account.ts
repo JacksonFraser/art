@@ -4,7 +4,7 @@ import { artistOf, currentUser, isAdmin, patronOf } from './access'
 import { patronFields } from './collection'
 import { profileFields } from './studio'
 
-/** Who is signed in, and which side of the gallery is theirs. */
+/** Who is signed in, and what they've registered as. */
 export const me = query({
   args: {},
   returns: v.union(
@@ -13,7 +13,7 @@ export const me = query({
       isAdmin: v.boolean(),
       /** Their Google address, to start a new patron's form with. */
       email: v.optional(v.string()),
-      /** Never both of these. Both null means they haven't chosen yet. */
+      /** Each is null until they register for it. */
       artist: v.union(
         v.null(),
         v.object({ ...profileFields, slug: v.string(), hidden: v.boolean() }),

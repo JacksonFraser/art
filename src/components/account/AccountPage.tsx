@@ -6,8 +6,19 @@ import type { Me } from './useMe'
 const link =
   'py-2 underline-offset-[0.4em] hover:underline aria-[current=page]:underline'
 
-/** The frame around every signed-in page, with the links that side has. */
-export function AccountPage({ me, children }: { me: Me; children: ReactNode }) {
+/**
+ * The frame around every signed-in page. Each side has its own links, and a way
+ * across to the other one.
+ */
+export function AccountPage({
+  me,
+  side,
+  children,
+}: {
+  me: Me
+  side?: 'artist' | 'patron'
+  children: ReactNode
+}) {
   const { signOut } = useAuthActions()
   return (
     <main className="page pt-6 sm:pt-10">
@@ -15,7 +26,7 @@ export function AccountPage({ me, children }: { me: Me; children: ReactNode }) {
         aria-label="Your account"
         className="flex flex-wrap gap-x-6 text-grey"
       >
-        {me.artist && (
+        {side === 'artist' && me.artist && (
           <>
             <Link to="/studio" activeOptions={{ exact: true }} className={link}>
               Your work
@@ -25,7 +36,7 @@ export function AccountPage({ me, children }: { me: Me; children: ReactNode }) {
             </Link>
           </>
         )}
-        {me.patron && (
+        {side === 'patron' && me.patron && (
           <>
             <Link
               to="/collection"
@@ -38,6 +49,16 @@ export function AccountPage({ me, children }: { me: Me; children: ReactNode }) {
               Your details
             </Link>
           </>
+        )}
+        {side !== 'artist' && me.artist && (
+          <Link to="/studio" className={link}>
+            Your studio
+          </Link>
+        )}
+        {side !== 'patron' && me.patron && (
+          <Link to="/collection" className={link}>
+            Your collection
+          </Link>
         )}
         {me.isAdmin && (
           <Link to="/manage" className={link}>
@@ -52,7 +73,7 @@ export function AccountPage({ me, children }: { me: Me; children: ReactNode }) {
           Sign out
         </button>
       </nav>
-      {me.artist?.hidden && (
+      {side === 'artist' && me.artist?.hidden && (
         <p className="mt-6 border border-black p-4">
           The gallery has taken your page down, so none of your work shows.
         </p>

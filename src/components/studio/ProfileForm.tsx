@@ -54,7 +54,7 @@ export function ProfileForm({
       />
       <Problem>{problem}</Problem>
       <button disabled={busy} className="button justify-self-start">
-        {busy ? 'Saving…' : 'Save'}
+        {busy ? 'Saving…' : profile ? 'Save' : 'Register'}
       </button>
     </form>
   )

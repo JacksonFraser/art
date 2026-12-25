@@ -18,8 +18,8 @@ export const beginGoogle = google.startSignInWithGoogle
 
 /**
  * Signing out here doesn't sign anyone out of Google, which would then pick the
- * same account again without asking. Someone who sells and buys has two, so
- * this has Google ask every time. The library has no setting for it.
+ * same account again without asking. This has it ask every time, so people can
+ * change accounts. The library has no setting for it.
  */
 export const startSignInWithGoogle = mutation({
   args: { redirectTo: v.string() },

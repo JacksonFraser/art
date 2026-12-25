@@ -34,39 +34,19 @@ export async function requireUser(ctx: QueryCtx) {
   return user
 }
 
-/** Someone who sells, or is about to: anyone signed in who isn't a patron. */
-export async function requireSeller(ctx: QueryCtx) {
-  const user = await requireUser(ctx)
-  if (await patronOf(ctx, user._id)) {
-    throw new ConvexError(
-      'This account is a patron’s, so it can’t sell. Use another Google account.',
-    )
-  }
-  return user
-}
-
-/** Someone who buys, or is about to: anyone signed in who isn't an artist. */
-export async function requireBuyer(ctx: QueryCtx) {
-  const user = await requireUser(ctx)
-  if (await artistOf(ctx, user._id)) {
-    throw new ConvexError(
-      'This account is an artist’s, so it can’t buy. Use another Google account.',
-    )
-  }
-  return user
-}
-
+/** Selling takes an artist's registration, whatever else the account has. */
 export async function requireArtist(ctx: QueryCtx) {
-  const user = await requireSeller(ctx)
+  const user = await requireUser(ctx)
   const artist = await artistOf(ctx, user._id)
-  if (!artist) throw new ConvexError('Set up your artist page first.')
+  if (!artist) throw new ConvexError('Register as an artist first.')
   return artist
 }
 
+/** Buying takes a patron's registration, whatever else the account has. */
 export async function requirePatron(ctx: QueryCtx) {
-  const user = await requireBuyer(ctx)
+  const user = await requireUser(ctx)
   const patron = await patronOf(ctx, user._id)
-  if (!patron) throw new ConvexError('Tell us who’s buying first.')
+  if (!patron) throw new ConvexError('Register as a patron first.')
   return patron
 }
 

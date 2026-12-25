@@ -18,7 +18,7 @@ export const Route = createFileRoute('/_account/manage')({
   component: Manage,
 })
 
-/** Open to the gallery's own addresses, whichever side they're on. */
+/** Open to the gallery's own addresses, whatever they've registered as. */
 function Manage() {
   const me = useMe()
   if (me === undefined) return <Opening />

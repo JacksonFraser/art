@@ -64,10 +64,10 @@ Then set these in the Convex dashboard, under the production environment variabl
 
 - `convex/schema.ts`: people, artists, patrons, artworks and orders.
 - `convex/artworks.ts`, `convex/artists.ts`: what the public pages can read.
-- `convex/access.ts`: who is asking. An account is an artist or a patron, never both: an artist only sells and a patron only buys. The first page someone saves decides it.
+- `convex/access.ts`: who is asking. Selling takes an artist's registration and buying takes a patron's. One Google account can have both, and registers for each separately. Nobody can buy their own work.
 - `convex/collection.ts`: what patrons can do with their details and the work they bought.
 - `convex/studio.ts`: what artists can do with their own page and work.
-- `convex/moderation.ts`: what the gallery can do to anyone's, from `/manage`. It works whichever side the gallery's own account is on.
+- `convex/moderation.ts`: what the gallery can do to anyone's, from `/manage`. It doesn't matter what the gallery's own account has registered as.
 - `convex/orders.ts`: holding an artwork while someone pays, and marking it sold.
 - `convex/model.ts`: `syncVisibility` is the one place that decides what the public can see.
 - `src/routes`: one file for each page. Everything under `_account` depends on who is signed in: `/account` has a door for each side, `/studio` is for artists and `/collection` for patrons.

@@ -2,7 +2,7 @@ import { Link, Outlet, createFileRoute } from '@tanstack/react-router'
 import { AccountPage } from '#/components/account/AccountPage'
 import { Opening } from '#/components/account/Opening'
 import { SignIn } from '#/components/account/SignIn'
-import { WrongSide } from '#/components/account/WrongSide'
+import type { Me } from '#/components/account/useMe'
 import { useMe } from '#/components/account/useMe'
 import { ProfileForm } from '#/components/studio/ProfileForm'
 import { pageTitle } from '#/lib/gallery'
@@ -29,24 +29,32 @@ function Studio() {
     )
   }
   return (
-    <AccountPage me={me}>
-      {me.artist ? <Outlet /> : me.patron ? <WrongSide me={me} /> : <Join />}
+    <AccountPage me={me} side="artist">
+      {me.artist ? <Outlet /> : <Register me={me} />}
     </AccountPage>
   )
 }
 
-function Join() {
+function Register({ me }: { me: Me }) {
   return (
     <>
-      <h1 className="text-4xl leading-none sm:text-6xl">First, who are you?</h1>
+      <h1 className="text-4xl leading-none sm:text-6xl">
+        Register as an artist
+      </h1>
       <p className="mt-6 max-w-prose text-lg">
         This becomes your page in the gallery. You can change it later.
       </p>
       <p className="mt-4 max-w-prose text-grey">
-        Saving makes this an artist’s account, which sells and can’t buy.{' '}
-        <Link to="/collection" className="text-link">
-          I’m here to buy
-        </Link>
+        {me.patron ? (
+          'You’re already a patron. This is a separate registration, on the same Google account.'
+        ) : (
+          <>
+            Here to buy?{' '}
+            <Link to="/collection" className="text-link">
+              Register as a patron
+            </Link>
+          </>
+        )}
       </p>
       <ProfileForm />
     </>

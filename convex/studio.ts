@@ -7,7 +7,7 @@ import {
   artistOf,
   currentUser,
   requireArtist,
-  requireSeller,
+  requireUser,
 } from './access'
 import { MAX_ARTWORKS, artworksBy, freeSlug, syncVisibility } from './model'
 import { availability, medium } from './schema'
@@ -40,12 +40,12 @@ const workFields = {
 const workValidator = v.object(workFields)
 type Work = Infer<typeof workValidator>
 
-/** Create the artist page on the first save, and change it after that. */
+/** Register as an artist on the first save, and change the page after that. */
 export const saveProfile = mutation({
   args: profileFields,
   returns: v.null(),
   handler: async (ctx, args) => {
-    const user = await requireSeller(ctx)
+    const user = await requireUser(ctx)
     const profile = {
       name: text('Your name', args.name, 80),
       location: args.location?.trim()

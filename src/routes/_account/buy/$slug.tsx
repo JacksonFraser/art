@@ -9,7 +9,6 @@ import {
 import { useMutation } from 'convex/react'
 import { DetailsForm } from '#/components/account/DetailsForm'
 import { GoogleButton, GoogleProblem } from '#/components/account/SignIn'
-import { SwitchAccount } from '#/components/account/SwitchAccount'
 import { useMe } from '#/components/account/useMe'
 import { ArtworkImage } from '#/components/ArtworkImage'
 import { Problem } from '#/components/Field'
@@ -68,7 +67,7 @@ function Buy() {
 
         {canBuy && artwork.availability === 'available' ? (
           <div className="mt-10">
-            <Checkout slug={slug} />
+            <Checkout slug={slug} artistSlug={artwork.artist.slug} />
           </div>
         ) : (
           <p className="mt-6">
@@ -91,7 +90,7 @@ function Buy() {
 }
 
 /** Buying takes a patron, so this first gets whoever is here to be one. */
-function Checkout({ slug }: { slug: string }) {
+function Checkout({ slug, artistSlug }: { slug: string; artistSlug: string }) {
   const me = useMe()
   const start = useMutation(api.orders.start)
   const navigate = useNavigate()
@@ -109,24 +108,13 @@ function Checkout({ slug }: { slug: string }) {
       </>
     )
   }
-  if (me.artist) {
-    return (
-      <>
-        <p className="mb-6 max-w-prose text-lg">
-          This Google account is an artist’s, so it can’t buy. Patrons need an
-          account of their own.
-        </p>
-        <SwitchAccount />
-      </>
-    )
+  if (me.artist?.slug === artistSlug) {
+    return <p className="text-lg">This one is your own work.</p>
   }
   if (!me.patron) {
     return (
       <>
-        <h2 className="text-2xl">First, who’s buying?</h2>
-        <p className="mt-3 max-w-prose text-grey">
-          Saving makes this a patron’s account, which buys and can’t sell.
-        </p>
+        <h2 className="text-2xl">Register as a patron to buy this</h2>
         <DetailsForm details={{ email: me.email }} />
       </>
     )

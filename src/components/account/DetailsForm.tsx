@@ -3,7 +3,7 @@ import { Field, Problem } from '#/components/Field'
 import { useSubmit } from '#/lib/submit'
 import { api } from '#convex/_generated/api'
 
-/** Who a patron is. The first save makes the account a patron's. */
+/** Who a patron is. The first save registers them. */
 export function DetailsForm({
   details,
   onSaved,
@@ -49,7 +49,7 @@ export function DetailsForm({
       />
       <Problem>{problem}</Problem>
       <button disabled={busy} className="button justify-self-start">
-        {busy ? 'Saving…' : 'Save'}
+        {busy ? 'Saving…' : details.name ? 'Save' : 'Register'}
       </button>
     </form>
   )

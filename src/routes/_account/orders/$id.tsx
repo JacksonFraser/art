@@ -52,7 +52,7 @@ function OrderPage() {
   if (!me || order === undefined) return <Opening />
   if (!order) return <NotFound />
   return (
-    <AccountPage me={me}>
+    <AccountPage me={me} side="patron">
       <Order order={order} />
     </AccountPage>
   )

@@ -45,7 +45,16 @@ A push to `gallery-first-version` that changes `convex/` tests the code and puts
 
 - The live address is `https://colorful-stork-59.convex.cloud`.
 - The live redirect URI for Google is `https://colorful-stork-59.convex.site/oauth/google/callback`.
-- The two Google settings say `not-set-yet` until real ones are set in the Convex dashboard, so nobody can sign in before then.
+- Google sign-in is set up there. Google accepts the client, and the two settings are only ever changed in the Convex dashboard.
+
+## Put the website online
+
+`render.yaml` describes the website for [Render](https://render.com/docs/blueprint-spec). Applying it from the Render dashboard creates the site, and later pushes to the branch update it.
+
+Then set these in the Convex dashboard, under the production environment variables:
+
+- `SITE_URL`: the site's full address, with no slash at the end. Google sign-in fails until it matches, because people are only ever sent back there. Change it again if the site moves to its own domain.
+- `GALLERY_ADMINS`: the Google address that can hide and remove work. Set it before strangers can join.
 
 ## How it fits together
 

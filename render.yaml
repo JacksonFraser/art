@@ -1,0 +1,30 @@
+# How Render runs the website. Nothing is created until someone applies this
+# from the Render dashboard. The data and sign-in settings live in Convex.
+services:
+  - type: web
+    name: art-gallery
+    runtime: node
+    # `free` sleeps after 15 quiet minutes and takes about a minute to wake.
+    # `0.5c-512mb` stays awake. Change it before the gallery opens.
+    plan: free
+    # The closest region to the Convex project, which every page reads from.
+    region: virginia
+    branch: gallery-first-version
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /favicon.svg
+    buildFilter:
+      ignoredPaths:
+        - .github/**
+        - tests/**
+        - '*.md'
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NITRO_PRESET
+        value: render-com
+      - key: HOST
+        value: 0.0.0.0
+      # Public: every visitor's browser connects to this address.
+      - key: VITE_CONVEX_URL
+        value: https://colorful-stork-59.convex.cloud

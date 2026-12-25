@@ -1,0 +1,35 @@
+name: Turn on sign-in at the live site once
+
+# Temporary. Logs are public: this prints outcomes only, never a private value.
+on:
+  push:
+    branches: [gallery-first-version]
+    paths: ['.github/workflows/check-live.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment: prod
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm install --no-save --ignore-scripts playwright-core
+      - name: Set the site address
+        run: |
+          npx convex env set SITE_URL https://art-gallery-psi-beryl.vercel.app
+          npx convex env list --names-only
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      - name: Check the live site
+        run: node .github/scripts/check-live.mjs
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}

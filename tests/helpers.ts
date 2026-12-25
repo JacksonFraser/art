@@ -7,6 +7,7 @@ import { api, components, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import schema from '../convex/schema'
 import { fakeStripe } from './fakeStripe'
+import type { FakeStripe } from './fakeStripe'
 
 const modules = import.meta.glob('../convex/**/*.{ts,js}')
 
@@ -102,6 +103,28 @@ export async function buy(who: Person, slug: string) {
     return orders.find(({ checkout }) => checkout?.id === sessionId)!._id
   })
   return { orderId, sessionId }
+}
+
+/** A patron with an address and a saved card, ready to bid. */
+export async function bidder(
+  t: Gallery,
+  stripe: FakeStripe,
+  email: string,
+  works = true,
+) {
+  const person = await patron(t, email)
+  const url = await person.action(api.cards.save, { deliverTo: ADDRESS, agreed: true })
+  stripe.saveCard(url.split('/').at(-1)!, works)
+  await person.action(api.cards.check)
+  return person
+}
+
+export const ADDRESS = {
+  name: 'Sam Buyer',
+  line1: '1 Example Street',
+  city: 'Lismore',
+  state: 'NSW',
+  postcode: '2480',
 }
 
 /** Deliver a message to the gallery, signed the way Stripe signs them. */

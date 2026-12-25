@@ -1,5 +1,6 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
+import { AuctionPanel } from '#/components/auction/AuctionPanel'
 import { ConfirmButton } from '#/components/ConfirmButton'
 import { Problem } from '#/components/Field'
 import { WorkForm } from '#/components/studio/WorkForm'
@@ -30,20 +31,28 @@ function EditWork() {
   }
 
   const toStudio = () => navigate({ to: '/studio' })
-  const inUse = work.availability === 'sold' || work.availability === 'reserved'
+  const inUse =
+    work.availability !== 'available' && work.availability !== 'notForSale'
   return (
     <div className="grid gap-12 lg:grid-cols-2 lg:gap-24">
       <div>
         <h1 className="text-4xl leading-none sm:text-6xl">{work.title}</h1>
-        <WorkForm
-          key={work.id}
-          work={work}
-          availability={work.availability}
-          onSave={async (details) => {
-            await updateWork({ id: work.id, work: details })
-            await toStudio()
-          }}
-        />
+        <AuctionPanel work={work} />
+        {work.availability === 'auction' ? (
+          <p className="mt-10 max-w-prose text-grey">
+            Nothing else can change while it’s in an auction.
+          </p>
+        ) : (
+          <WorkForm
+            key={work.id}
+            work={work}
+            availability={work.availability}
+            onSave={async (details) => {
+              await updateWork({ id: work.id, work: details })
+              await toStudio()
+            }}
+          />
+        )}
         {!inUse && (
           <div className="mt-12 grid gap-4">
             <ConfirmButton

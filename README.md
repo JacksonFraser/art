@@ -71,6 +71,15 @@ Then set these in the Convex dashboard, under the production environment variabl
 - A reported problem or a bank dispute stops the clock until the gallery settles it, in `/manage` or in Stripe.
 - Once an order has arrived it can only be paid out, and before that it can only be refunded, so its money never goes both ways.
 
+### Auctions
+
+An artist can auction a work instead of selling it outright. They choose where bidding starts, when it ends and, if they like, the lowest price they'll take.
+
+- A patron saves a delivery address and a card before their first bid, and agrees to be charged if they win. They type the card on Stripe's page, and the gallery only keeps its brand and last four digits.
+- Each bid has to beat the last by a step that grows with the price, from $5 to $100. A bid in the last five minutes adds five more.
+- When the time is up, the winner's card is charged and it becomes an order like any other. If their bank refuses, they have two days to pay by hand before the work goes back to the artist.
+- Bids can't be taken back. An artist can stop an auction until somebody bids, and after that only the gallery can, from `/manage`.
+
 ### Set up Stripe
 
 Do this in a [sandbox](https://docs.stripe.com/sandboxes) first, where the money is pretend, and again for real when the gallery opens. Real and sandbox keys are different.
@@ -96,6 +105,7 @@ In a sandbox, the card `4242 4242 4242 4242` always pays, with any future date a
 - `convex/moderation.ts`: what the gallery can do to anyone's, from `/manage`. It doesn't matter what the gallery's own account has registered as.
 - `convex/orders.ts`: where an order stands, from holding the artwork to the artist being paid. `convex/crons.ts` moves on forgotten ones every hour.
 - `convex/payments.ts`: everything that moves money through Stripe. `convex/http.ts` is where Stripe's own messages come in.
+- `convex/auctions.ts`: starting an auction, bidding, and picking the winner. `convex/cards.ts` is the card a bidder saves.
 - `convex/payouts.ts`: an artist setting up how they get paid.
 - `convex/sales.ts`: what artists see and do once a work has sold.
 - `convex/stripe.ts`: the Stripe settings and time limits.
@@ -106,10 +116,11 @@ A Convex function runs as one transaction, so an artwork can't be sold to two pe
 
 ## Before it opens
 
-- **Stripe.** Payments have only been tested against a pretend Stripe (`tests/fakeStripe.ts`). Go through a whole sale in a sandbox, and then one real small one.
-- **Emails.** Nobody is told by email that something sold, was sent or was refunded. They see it when they sign in.
+- **Stripe.** Payments have only been tested against a pretend Stripe (`tests/fakeStripe.ts`). Go through a whole sale and a whole auction in a sandbox, and then one real small one.
+- **Emails.** Nobody is told by email that something sold, was sent or was refunded, or that they were outbid or won an auction. They see it when they sign in.
 - **Delivery.** Only to Australia, and it's part of the price. Nothing works out postage.
 - **Rules.** There are no terms of use, refund or privacy pages.
+- **Auction licences.** Some states license auctioneers, and Western Australia, Queensland and the Northern Territory covered art when a 2021 WA government paper compared them. Get advice on whether that takes in the gallery.
 - **Tax.** Nothing adds GST or makes a tax invoice.
 - **Samples.** Delete `convex/samples.ts` and `convex/seed.ts` once real work is in. They can't be bought.
 

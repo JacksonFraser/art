@@ -9,6 +9,7 @@ import {
   query,
 } from './_generated/server'
 import { currentUser, patronOf, requirePatron } from './access'
+import { restingAvailability } from './model'
 import { deliverTo, orderStatus } from './schema'
 import {
   ARRIVES_WITHIN_MS,
@@ -137,7 +138,15 @@ export const release = internalMutation({
     const order = await ctx.db.get(orderId)
     if (order?.status !== 'awaitingPayment') return null
     await ctx.db.patch(orderId, { status })
-    await ctx.db.patch(order.artworkId, { availability: 'available' })
+    const artwork = await ctx.db.get(order.artworkId)
+    if (artwork) {
+      await ctx.db.patch(artwork._id, {
+        availability: restingAvailability(artwork.priceCents),
+      })
+    }
+    if (order.auctionId) {
+      await ctx.db.patch(order.auctionId, { status: 'unpaid' })
+    }
     return null
   },
 })
@@ -158,12 +167,87 @@ async function requireOwnOrder(ctx: QueryCtx, orderId: string) {
   return order
 }
 
+/** An order somebody won but couldn't be charged for, so they can pay it. */
+export const ownWin = internalQuery({
+  args: { orderId: v.id('orders') },
+  returns: v.object({
+    orderId: v.id('orders'),
+    title: v.string(),
+    artist: v.string(),
+    email: v.string(),
+    amountCents: v.number(),
+    checkoutId: v.optional(v.string()),
+  }),
+  handler: async (ctx, { orderId }) => {
+    const order = await requireOwnOrder(ctx, orderId)
+    if (order.status !== 'awaitingPayment' || !order.chargeFailedAt) {
+      throw new ConvexError('There’s nothing to pay on this order.')
+    }
+    const [artwork, artist] = await Promise.all([
+      ctx.db.get(order.artworkId),
+      ctx.db.get(order.artistId),
+    ])
+    return {
+      orderId,
+      title: artwork?.title ?? 'An artwork',
+      artist: artist?.name ?? 'an artist',
+      email: order.buyerEmail,
+      amountCents: order.amountCents,
+      checkoutId: order.checkout?.id,
+    }
+  },
+})
+
+/** What to charge a winner, or null once it's been settled either way. */
+export const winToCharge = internalQuery({
+  args: { orderId: v.id('orders') },
+  returns: v.union(
+    v.null(),
+    v.object({
+      title: v.string(),
+      amountCents: v.number(),
+      customer: v.optional(v.string()),
+      card: v.optional(v.string()),
+    }),
+  ),
+  handler: async (ctx, { orderId }) => {
+    const order = await ctx.db.get(orderId)
+    if (
+      !order?.auctionId ||
+      order.status !== 'awaitingPayment' ||
+      order.chargeFailedAt
+    ) {
+      return null
+    }
+    const [patron, artwork] = await Promise.all([
+      ctx.db.get(order.patronId),
+      ctx.db.get(order.artworkId),
+    ])
+    return {
+      title: artwork?.title ?? 'An artwork',
+      amountCents: order.amountCents,
+      customer: patron?.stripeCustomerId,
+      card: order.cardId,
+    }
+  },
+})
+
+export const markChargeFailed = internalMutation({
+  args: { orderId: v.id('orders') },
+  returns: v.null(),
+  handler: async (ctx, { orderId }) => {
+    await ctx.db.patch(orderId, { chargeFailedAt: Date.now() })
+    return null
+  },
+})
+
 /** The payment page of the caller's own order, while it can still be paid. */
 export const ownCheckout = internalQuery({
   args: { orderId: v.string() },
   returns: v.object({
     orderId: v.id('orders'),
     checkoutId: v.union(v.null(), v.string()),
+    won: v.boolean(),
   }),
   handler: async (ctx, args) => {
     const order = await requireOwnOrder(ctx, args.orderId)
@@ -171,6 +255,7 @@ export const ownCheckout = internalQuery({
     return {
       orderId: order._id,
       checkoutId: (canPay && order.checkout?.id) || null,
+      won: order.auctionId !== undefined,
     }
   },
 })
@@ -180,6 +265,9 @@ export const buyingIsOpen = query({
   returns: v.boolean(),
   handler: async () => buyingOpen(),
 })
+
+const howCharged = (order: Order) =>
+  order.chargeFailedAt ? ('refused' as const) : ('charging' as const)
 
 /** A patron's own order. Nobody else can read it. */
 export const get = query({
@@ -193,6 +281,8 @@ export const get = query({
       /** Stripe's payment page, and when it closes. */
       payAt: v.optional(v.string()),
       payBy: v.number(),
+      /** Set when they won it: whether their card still has to go through. */
+      won: v.optional(v.union(v.literal('charging'), v.literal('refused'))),
       /** When they get their money back if the artist hasn't sent it. */
       sendBy: v.optional(v.number()),
       deliverTo: v.optional(deliverTo),
@@ -216,7 +306,10 @@ export const get = query({
       status: order.status,
       amountCents: order.amountCents,
       payAt: order.status === 'awaitingPayment' ? order.checkout?.url : undefined,
-      payBy: order.holdEndsAt - HOLD_MS + CHECKOUT_MS,
+      payBy: order.auctionId
+        ? order.holdEndsAt
+        : order.holdEndsAt - HOLD_MS + CHECKOUT_MS,
+      won: order.auctionId && howCharged(order),
       sendBy: order.paidAt && order.paidAt + SEND_WITHIN_MS,
       deliverTo: order.deliverTo,
       tracking: order.tracking,
@@ -261,7 +354,7 @@ export const markPaid = internalMutation({
     await ctx.db.patch(order._id, {
       status: stillTheirs ? 'paid' : 'refundDue',
       paymentReference,
-      deliverTo: args.deliverTo,
+      deliverTo: args.deliverTo ?? order.deliverTo,
       paidAt: stillTheirs ? Date.now() : undefined,
     })
     if (stillTheirs) {
@@ -416,10 +509,10 @@ export const refundOwed = internalQuery({
   },
 })
 
-/** Orders with money the gallery is still holding, oldest first. */
+/** Orders that aren't finished with, oldest first. */
 export const stillHolding = (
   ctx: QueryCtx,
-  status: 'paid' | 'sent' | 'arrived' | 'refundDue',
+  status: 'awaitingPayment' | 'paid' | 'sent' | 'arrived' | 'refundDue',
 ) =>
   ctx.db
     .query('orders')
@@ -439,6 +532,12 @@ export const settle = internalMutation({
   handler: async (ctx) => {
     const now = Date.now()
 
+    for (const order of await stillHolding(ctx, 'awaitingPayment')) {
+      if (!order.auctionId || order.chargeFailedAt) continue
+      await ctx.scheduler.runAfter(0, internal.payments.chargeWinner, {
+        orderId: order._id,
+      })
+    }
     for (const order of await stillHolding(ctx, 'paid')) {
       const late = order.paidAt! + SEND_WITHIN_MS <= now
       if (late && !isPaused(order)) await giveBack(ctx, order)

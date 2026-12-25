@@ -19,8 +19,21 @@ export const medium = v.union(
 export const availability = v.union(
   v.literal('notForSale'),
   v.literal('available'),
+  /** Open to bids, or waiting for the auction to be wrapped up. */
+  v.literal('auction'),
   v.literal('reserved'),
   v.literal('sold'),
+)
+
+export const auctionStatus = v.union(
+  v.literal('running'),
+  /** Somebody won it, and there's an order for it. */
+  v.literal('won'),
+  /** Nobody bid, or not up to the artist's lowest price. */
+  v.literal('unsold'),
+  /** The winner never paid. */
+  v.literal('unpaid'),
+  v.literal('stopped'),
 )
 
 export const orderStatus = v.union(
@@ -85,6 +98,18 @@ export default defineSchema({
     name: v.string(),
     /** Where to write about an order. Starts as the Google address. */
     email: v.string(),
+    /** Who they are to Stripe, which keeps the card itself. */
+    stripeCustomerId: v.optional(v.string()),
+    /** The latest page they were given to save a card on. */
+    cardCheckoutId: v.optional(v.string()),
+    /** What gets charged when they win an auction. */
+    card: v.optional(
+      v.object({ id: v.string(), brand: v.string(), last4: v.string() }),
+    ),
+    /** Where work they win gets sent. */
+    deliverTo: v.optional(deliverTo),
+    /** When they agreed to be charged for what they win. */
+    agreedAt: v.optional(v.number()),
   }).index('by_user', ['userId']),
 
   artworks: defineTable({
@@ -129,10 +154,43 @@ export default defineSchema({
       'addedAt',
     ]),
 
+  auctions: defineTable({
+    artworkId: v.id('artworks'),
+    artistId: v.id('artists'),
+    status: auctionStatus,
+    startCents: v.number(),
+    /** The lowest price the artist will take. Bidders only learn it exists. */
+    reserveCents: v.optional(v.number()),
+    /** Moves back when somebody bids at the last minute. */
+    endsAt: v.number(),
+    /** The highest bid so far. Unset until there is one. */
+    top: v.optional(
+      v.object({ patronId: v.id('patrons'), amountCents: v.number() }),
+    ),
+    bidCount: v.number(),
+  })
+    .index('by_artwork', ['artworkId'])
+    .index('by_status_and_end', ['status', 'endsAt']),
+
+  /** Every bid ever made. Bids are never changed or taken back. */
+  bids: defineTable({
+    auctionId: v.id('auctions'),
+    patronId: v.id('patrons'),
+    amountCents: v.number(),
+  })
+    .index('by_auction_and_patron', ['auctionId', 'patronId'])
+    .index('by_patron', ['patronId']),
+
   orders: defineTable({
     artworkId: v.id('artworks'),
     artistId: v.id('artists'),
     patronId: v.id('patrons'),
+    /** Set when they won it, and unset when they bought it outright. */
+    auctionId: v.optional(v.id('auctions')),
+    /** The card to charge the winner, as it was when they won. */
+    cardId: v.optional(v.string()),
+    /** The winner's card was refused, so they have to pay by hand. */
+    chargeFailedAt: v.optional(v.number()),
     /** The patron's details when they ordered, so later changes can't alter it. */
     buyerName: v.string(),
     buyerEmail: v.string(),

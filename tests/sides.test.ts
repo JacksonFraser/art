@@ -47,6 +47,7 @@ test('someone new can neither sell nor buy until they register', async () => {
   const sam = await signIn(t, 'sam@example.com')
   expect(await sam.query(api.account.me)).toEqual({
     isAdmin: false,
+    canTrade: true,
     email: 'sam@example.com',
     artist: null,
     patron: null,

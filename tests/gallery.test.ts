@@ -32,14 +32,14 @@ test('filters narrow by medium and by what can be bought', async () => {
   const t = await seeded()
   const count = async (args: {
     medium?: 'glass' | 'painting'
-    availableOnly?: boolean
+    only?: 'forSale'
   }) =>
     (await t.query(api.artworks.list, { ...args, limit: 100 })).artworks.length
 
   expect(await count({ medium: 'glass' })).toBe(2)
-  expect(await count({ medium: 'glass', availableOnly: true })).toBe(1)
-  expect(await count({ medium: 'painting', availableOnly: true })).toBe(2)
-  expect(await count({ availableOnly: true })).toBe(7)
+  expect(await count({ medium: 'glass', only: 'forSale' })).toBe(1)
+  expect(await count({ medium: 'painting', only: 'forSale' })).toBe(2)
+  expect(await count({ only: 'forSale' })).toBe(7)
 })
 
 test('an artwork page offers other work by the same artist', async () => {

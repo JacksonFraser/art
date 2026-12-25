@@ -3,6 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, notFound } from '@tanstack/react-router'
 import { ArtworkGrid } from '#/components/ArtworkGrid'
 import { ArtworkImage } from '#/components/ArtworkImage'
+import { Auction } from '#/components/auction/Auction'
 import { NotFound } from '#/components/NotFound'
 import { SaleStatus } from '#/components/SaleStatus'
 import { ToScale } from '#/components/ToScale'
@@ -14,6 +15,9 @@ const artworkCalled = (slug: string) =>
   convexQuery(api.artworks.bySlug, { slug })
 
 export const Route = createFileRoute('/artworks/$slug')({
+  /** Stripe sends bidders back with `card` once they've saved one. */
+  validateSearch: ({ card }: Record<string, unknown>): { card?: 'saved' } =>
+    card === 'saved' ? { card } : {},
   loader: async ({ context, params }) => {
     const [page] = await Promise.all([
       context.queryClient.ensureQueryData(artworkCalled(params.slug)),
@@ -40,6 +44,7 @@ export const Route = createFileRoute('/artworks/$slug')({
 
 function ArtworkPage() {
   const { slug } = Route.useParams()
+  const { card } = Route.useSearch()
   const { data } = useSuspenseQuery(artworkCalled(slug))
   const { data: isOpen } = useSuspenseQuery(buyingIsOpen)
   // It can be taken down while someone is looking at it.
@@ -79,6 +84,13 @@ function ArtworkPage() {
             <p className="text-2xl">
               <SaleStatus artwork={artwork} />
             </p>
+            {artwork.auction && (
+              <Auction
+                artwork={artwork}
+                auction={artwork.auction}
+                cardSaved={card === 'saved'}
+              />
+            )}
             {artwork.availability === 'available' &&
               (canBuy ? (
                 <Link

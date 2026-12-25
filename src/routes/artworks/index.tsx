@@ -12,23 +12,27 @@ const PAGE = 24
 interface Filters {
   medium?: Medium
   available?: boolean
+  auction?: boolean
   show?: number
 }
 
 const isMedium = (value: unknown): value is Medium =>
   typeof value === 'string' && Object.hasOwn(mediums, value)
 
-const artworksFor = ({ medium, available, show }: Filters) =>
+const artworksFor = ({ medium, available, auction, show }: Filters) =>
   convexQuery(api.artworks.list, {
     medium,
-    availableOnly: available,
+    only: auction ? 'auctions' : available ? 'forSale' : undefined,
     limit: show ?? PAGE,
   })
+
+const buyingIsOpen = convexQuery(api.orders.buyingIsOpen, {})
 
 export const Route = createFileRoute('/artworks/')({
   validateSearch: (search: Record<string, unknown>): Filters => ({
     medium: isMedium(search.medium) ? search.medium : undefined,
     available: search.available === true ? true : undefined,
+    auction: search.auction === true ? true : undefined,
     show:
       typeof search.show === 'number' && search.show > PAGE
         ? search.show
@@ -36,7 +40,10 @@ export const Route = createFileRoute('/artworks/')({
   }),
   loaderDeps: ({ search }) => search,
   loader: ({ context, deps }) =>
-    context.queryClient.ensureQueryData(artworksFor(deps)),
+    Promise.all([
+      context.queryClient.ensureQueryData(artworksFor(deps)),
+      context.queryClient.ensureQueryData(buyingIsOpen),
+    ]),
   head: () => ({ meta: [{ title: pageTitle('Artworks') }] }),
   component: Artworks,
 })
@@ -68,11 +75,12 @@ function FilterLink({
 
 function Artworks() {
   const filters = Route.useSearch()
-  const { medium, available, show } = filters
+  const { medium, available, auction, show } = filters
   const { data } = useQuery({
     ...artworksFor(filters),
     placeholderData: keepPreviousData,
   })
+  const { data: isOpen } = useQuery(buyingIsOpen)
 
   return (
     <main className="page pt-10 sm:pt-16">
@@ -80,19 +88,27 @@ function Artworks() {
         {medium ? mediums[medium] : 'Artworks'}
       </h1>
       <nav aria-label="Filter artworks" className="mt-6 mb-12 flex flex-wrap gap-x-6 sm:mb-20">
-        <FilterLink search={{ available }} on={!medium}>
+        <FilterLink search={{ available, auction }} on={!medium}>
           Everything
         </FilterLink>
         {Object.entries(mediums).map(([key, label]) => (
           <FilterLink
             key={key}
-            search={{ medium: key as Medium, available }}
+            search={{ medium: key as Medium, available, auction }}
             on={medium === key}
           >
             {label}
           </FilterLink>
         ))}
-        <span className="sm:ml-auto">
+        <span className="flex flex-wrap gap-x-6 sm:ml-auto">
+          {isOpen && (
+            <FilterLink
+              search={{ medium, auction: auction ? undefined : true }}
+              on={auction === true}
+            >
+              Auctions
+            </FilterLink>
+          )}
           <FilterLink
             search={{ medium, available: available ? undefined : true }}
             on={available === true}
@@ -107,7 +123,7 @@ function Artworks() {
       )}
       {data?.artworks.length === 0 && (
         <p className="py-10 text-lg">
-          {medium || available ? (
+          {medium || available || auction ? (
             <>
               Nothing like that is on the walls right now.{' '}
               <Link to="/artworks" className="text-link">
@@ -127,7 +143,7 @@ function Artworks() {
       {data?.hasMore && (
         <Link
           to="/artworks"
-          search={{ medium, available, show: (show ?? PAGE) + PAGE }}
+          search={{ medium, available, auction, show: (show ?? PAGE) + PAGE }}
           resetScroll={false}
           className="text-link mt-20 inline-block py-2 text-lg"
         >

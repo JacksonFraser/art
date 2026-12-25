@@ -1,7 +1,7 @@
 import { ConvexError, v } from 'convex/values'
 import type { Infer } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
-import type { MutationCtx } from './_generated/server'
+import type { MutationCtx, QueryCtx } from './_generated/server'
 import { mutation, query } from './_generated/server'
 import {
   artistOf,
@@ -9,7 +9,14 @@ import {
   requireArtist,
   requireUser,
 } from './access'
-import { MAX_ARTWORKS, artworksBy, freeSlug, syncVisibility } from './model'
+import {
+  MAX_ARTWORKS,
+  artworksBy,
+  freeSlug,
+  restingAvailability,
+  runningAuction,
+  syncVisibility,
+} from './model'
 import { availability, medium } from './schema'
 
 /** Everything an artist can do with their own page and their own work. */
@@ -77,6 +84,16 @@ const ownWork = v.object({
   hidden: v.boolean(),
   availability,
   imageUrl: v.union(v.null(), v.string()),
+  /** While it's in an auction. */
+  auction: v.optional(
+    v.object({
+      endsAt: v.number(),
+      startCents: v.number(),
+      reserveCents: v.optional(v.number()),
+      topCents: v.optional(v.number()),
+      bidCount: v.number(),
+    }),
+  ),
 })
 
 /** The artist's own work, drafts and hidden work included. */
@@ -104,10 +121,24 @@ export const myWork = query({
         hidden: artwork.hidden,
         availability: artwork.availability,
         imageUrl: await ctx.storage.getUrl(artwork.image.storageId),
+        auction: await ownAuction(ctx, artwork),
       })),
     )
   },
 })
+
+async function ownAuction(ctx: QueryCtx, artwork: Doc<'artworks'>) {
+  const auction = await runningAuction(ctx, artwork)
+  return auction
+    ? {
+        endsAt: auction.endsAt,
+        startCents: auction.startCents,
+        reserveCents: auction.reserveCents,
+        topCents: auction.top?.amountCents,
+        bidCount: auction.bidCount,
+      }
+    : undefined
+}
 
 export const startUpload = mutation({
   args: {},
@@ -144,8 +175,7 @@ export const addWork = mutation({
       artistId: artist._id,
       slug: await freeSlug(ctx, 'artworks', details.title),
       image: { ...image, alt },
-      availability:
-        details.priceCents === undefined ? 'notForSale' : 'available',
+      availability: restingAvailability(details.priceCents),
       hidden: false,
       onShow: false,
       addedAt: Date.now(),
@@ -162,6 +192,9 @@ export const updateWork = mutation({
     const artwork = await requireOwnWork(ctx, args.id)
     const { alt, priceCents, ...details } = checkWork(args.work)
 
+    if (artwork.availability === 'auction') {
+      throw new ConvexError('It can’t change while people are bidding on it.')
+    }
     if (isSpokenFor(artwork)) {
       if (priceCents !== artwork.priceCents) {
         throw new ConvexError(
@@ -171,7 +204,7 @@ export const updateWork = mutation({
     } else {
       await ctx.db.patch(artwork._id, {
         priceCents,
-        availability: priceCents === undefined ? 'notForSale' : 'available',
+        availability: restingAvailability(priceCents),
       })
     }
     await ctx.db.patch(artwork._id, {
@@ -198,7 +231,9 @@ export const removeWork = mutation({
 export async function deleteWork(ctx: MutationCtx, artwork: Doc<'artworks'>) {
   if (isSpokenFor(artwork)) {
     throw new ConvexError(
-      `“${artwork.title}” is sold or being bought, so it can only be hidden.`,
+      artwork.availability === 'auction'
+        ? `“${artwork.title}” is in an auction. Stop that first.`
+        : `“${artwork.title}” is sold or being bought, so it can only be hidden.`,
     )
   }
   await ctx.db.delete(artwork._id)
@@ -206,9 +241,11 @@ export async function deleteWork(ctx: MutationCtx, artwork: Doc<'artworks'>) {
 }
 
 const isSpokenFor = ({ availability }: Doc<'artworks'>) =>
-  availability === 'reserved' || availability === 'sold'
+  availability === 'auction' ||
+  availability === 'reserved' ||
+  availability === 'sold'
 
-async function requireOwnWork(ctx: MutationCtx, id: Id<'artworks'>) {
+export async function requireOwnWork(ctx: MutationCtx, id: Id<'artworks'>) {
   const artist = await requireArtist(ctx)
   const artwork = await ctx.db.get(id)
   // Someone else's work looks the same as work that doesn't exist.

@@ -6,8 +6,11 @@
 interface Session {
   id: string
   url: string
+  mode: string
+  customer: string | null
+  setup_intent: unknown
   status: 'open' | 'complete' | 'expired'
-  payment_status: 'paid' | 'unpaid'
+  payment_status: 'paid' | 'unpaid' | 'no_payment_required'
   currency: string
   amount_total: number
   client_reference_id: string
@@ -36,8 +39,11 @@ export function fakeStripe() {
   const payments = new Map<string, Payment>()
   const accounts = new Map<string, { email: string; ready: boolean }>()
   const transfers: Transfer[] = []
+  /** Every saved card, and whether its bank will pay. */
+  const cards = new Map<string, { customer: string; works: boolean }>()
   const answered = new Map<string, unknown>()
   let down = false
+  let busy = false
   let ids = 0
   const newId = (kind: string) => `${kind}_${++ids}`
 
@@ -47,13 +53,20 @@ export function fakeStripe() {
     const id = path.find((part) => /^\w+_\d+$/.test(part)) ?? ''
     switch (what) {
       case 'POST v1 checkout/sessions': {
+        const setup = body.get('mode') === 'setup'
         const minutes = (Number(body.get('expires_at')) * 1000 - Date.now()) / 60000
-        if (minutes < 30) throw new Refusal('expires_at is too soon')
+        if (!setup && minutes < 30) throw new Refusal('expires_at is too soon')
+        if (setup && body.has('shipping_address_collection[allowed_countries][0]')) {
+          throw new Refusal('no addresses when saving a card')
+        }
         const session: Session = {
           id: newId('cs'),
           url: '',
+          mode: body.get('mode')!,
+          customer: body.get('customer'),
+          setup_intent: null,
           status: 'open',
-          payment_status: 'unpaid',
+          payment_status: setup ? 'no_payment_required' : 'unpaid',
           currency: body.get('line_items[0][price_data][currency]')!,
           amount_total: Number(body.get('line_items[0][price_data][unit_amount]')),
           client_reference_id: body.get('client_reference_id')!,
@@ -71,6 +84,24 @@ export function fakeStripe() {
         if (session.status !== 'open') throw new Refusal('not open')
         session.status = 'expired'
         return session
+      }
+      case 'POST v1 customers':
+        return { id: newId('cus') }
+      case 'POST v1 payment_methods/:id/detach':
+        cards.delete(id)
+        return { id }
+      case 'POST v1 payment_intents': {
+        const card = cards.get(body.get('payment_method')!)
+        if (card?.customer !== body.get('customer')) {
+          throw new Refusal('No such card')
+        }
+        if (!card?.works) {
+          throw new Refusal('Declined', 'card_declined', 'card_error')
+        }
+        const amount = Number(body.get('amount'))
+        const payment = { id: newId('pi'), amount, refunded: false, dispute: null }
+        payments.set(payment.id, payment)
+        return { id: payment.id, amount, status: 'succeeded' }
       }
       case 'GET v1 payment_intents/:id': {
         const { amount, refunded } = payments.get(id)!
@@ -140,6 +171,13 @@ export function fakeStripe() {
         status,
         headers: { 'content-type': 'application/json' },
       })
+    // The library tries these again by itself, so say not to.
+    if (busy) {
+      return new Response('{"error":{"message":"busy"}}', {
+        status: 500,
+        headers: { 'stripe-should-retry': 'false' },
+      })
+    }
     if (down) return reply(400, { error: { message: 'pretending to be down' } })
 
     const key = new Headers(init.headers as HeadersInit).get('idempotency-key')
@@ -151,8 +189,8 @@ export function fakeStripe() {
       return reply(200, body)
     } catch (error) {
       if (!(error instanceof Refusal)) throw error
-      const { message, code } = error
-      return reply(400, { error: { type: 'invalid_request_error', message, code } })
+      const { message, code, type } = error
+      return reply(400, { error: { type, message, code } })
     }
   }
 
@@ -161,10 +199,26 @@ export function fakeStripe() {
     payments,
     accounts,
     transfers,
+    cards,
     sessions,
     setDown: (value: boolean) => void (down = value),
+    /** Failing for reasons of its own, rather than refusing. */
+    setBusy: (value: boolean) => void (busy = value),
     /** Forget the keys, as Stripe does after a day or so. */
     forgetKeys: () => answered.clear(),
+    /** The patron types in a card on Stripe's page. */
+    saveCard(sessionId: string, works = true) {
+      const session = sessions.get(sessionId)!
+      const id = newId('pm')
+      cards.set(id, { customer: session.customer!, works })
+      return Object.assign(session, {
+        status: 'complete',
+        setup_intent: {
+          id: newId('seti'),
+          payment_method: { id, card: { brand: 'visa', last4: '4242' } },
+        },
+      })
+    },
     /** The patron pays on Stripe's page. */
     pay(sessionId: string) {
       const session = sessions.get(sessionId)!
@@ -203,6 +257,7 @@ class Refusal extends Error {
   constructor(
     message: string,
     readonly code?: string,
+    readonly type = 'invalid_request_error',
   ) {
     super(message)
   }

@@ -1,15 +1,30 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { AccountPage } from '#/components/account/AccountPage'
 import { Opening } from '#/components/account/Opening'
 import { GoogleButton } from '#/components/account/SignIn'
 import { useMe } from '#/components/account/useMe'
-import { ConfirmButton } from '#/components/ConfirmButton'
-import { Problem } from '#/components/Field'
-import { ShowMore } from '#/components/ShowMore'
 import { formatDate, formatPrice, onSale, pageTitle } from '#/lib/gallery'
-import { useSubmit } from '#/lib/submit'
+import {
+  ActionButton,
+  Cards,
+  ConfirmButton,
+  EmailLink,
+  Empty,
+  Inline,
+  Link,
+  Mat,
+  Muted,
+  Notice,
+  Page,
+  PageTitle,
+  Row,
+  Rows,
+  Section,
+  ShowMore,
+  Typography,
+} from '#/ui'
 import { api } from '#convex/_generated/api'
 
 type Artist = FunctionReturnType<typeof api.moderation.everyone>['page'][number]
@@ -28,26 +43,21 @@ function Manage() {
   if (me === undefined) return <Opening />
   if (me === null) {
     return (
-      <main className="page pt-10 sm:pt-16">
-        <h1 className="mb-10 text-4xl leading-none sm:text-6xl">
-          Manage the gallery
-        </h1>
+      <Page title="Manage the gallery">
         <GoogleButton returnTo="/manage" />
-      </main>
+      </Page>
     )
   }
   return (
     <AccountPage me={me}>
       {me.isAdmin ? (
         <>
-          <h1 className="text-4xl leading-none sm:text-6xl">
-            Manage the gallery
-          </h1>
+          <PageTitle title="Manage the gallery" />
           <Orders />
           <Artists />
         </>
       ) : (
-        <p>Only the gallery can open this page.</p>
+        <Empty>Only the gallery can open this page.</Empty>
       )}
     </AccountPage>
   )
@@ -59,19 +69,16 @@ function Orders() {
   const held = orders.reduce((sum, order) => sum + order.amountCents, 0)
 
   return (
-    <section className="mt-12">
-      <h2 className="text-3xl">Orders</h2>
-      <p className="mt-4 max-w-prose text-lg">
-        The gallery holds the money for each of these until it arrives. Leave at
-        least {formatPrice(held)} in Stripe to pay the artists or refund the
-        buyers.
-      </p>
-      <ul className="mt-8">
+    <Section
+      title="Orders"
+      lead={`The gallery holds the money for each of these until it arrives. Leave at least ${formatPrice(held)} in Stripe to pay the artists or refund the buyers.`}
+    >
+      <Rows>
         {orders.map((order) => (
           <OrderRow key={order.id} order={order} />
         ))}
-      </ul>
-    </section>
+      </Rows>
+    </Section>
   )
 }
 
@@ -85,59 +92,47 @@ const standing: Partial<Record<OpenOrder['status'], string>> = {
 function OrderRow({ order }: { order: OpenOrder }) {
   const refund = useMutation(api.moderation.refundOrder)
   const clearProblem = useMutation(api.moderation.clearProblem)
-  const { busy, problem, submit } = useSubmit()
   const { id, status, buyer } = order
   const canRefund = (status === 'paid' || status === 'sent') && !order.disputed
 
   return (
-    <li className="grid gap-2 border-t border-hairline py-6">
-      <h3 className="text-xl font-medium">
-        {order.title} by {order.artist}
-      </h3>
-      <p>
+    <Row title={`${order.title} by ${order.artist}`}>
+      <Typography>
         {standing[status]}, {formatPrice(order.amountCents)}
         {order.paidAt && `, paid on ${formatDate(order.paidAt)}`}
-      </p>
-      <p className="text-grey">
-        {buyer.name},{' '}
-        <a href={`mailto:${buyer.email}`} className="text-link">
-          {buyer.email}
-        </a>
-      </p>
+      </Typography>
+      <Muted>
+        {buyer.name}, <EmailLink to={buyer.email} />
+      </Muted>
       {order.disputed && (
-        <p className="border border-black p-4">
+        <Notice>
           The buyer’s bank has questioned this payment. Answer it in Stripe.
           Nobody is paid until it’s decided.
-        </p>
+        </Notice>
       )}
-      {order.problem && (
-        <p className="border border-black p-4">
-          The buyer says: “{order.problem}”
-        </p>
-      )}
-      <div className="flex flex-wrap gap-x-6">
-        {order.problem && canRefund && (
+      {order.problem && <Notice>The buyer says: “{order.problem}”</Notice>}
+      {canRefund && (
+        <Inline sx={{ mt: 1 }}>
+          {order.problem && (
+            <ConfirmButton
+              variant="outlined"
+              label="It’s settled"
+              question="The order carries on, and the artist gets paid once it has arrived."
+              confirm="Carry on"
+              keep="Not yet"
+              onConfirm={() => clearProblem({ id })}
+            />
+          )}
           <ConfirmButton
-            label="It’s settled"
-            question="The order carries on, and the artist gets paid once it has arrived."
-            confirm="Carry on"
-            keep="Not yet"
-            disabled={busy}
-            onConfirm={() => submit(() => clearProblem({ id }))}
-          />
-        )}
-        {canRefund && (
-          <ConfirmButton
+            variant="outlined"
             label="Refund"
             question={`Give ${buyer.name} back ${formatPrice(order.amountCents)}? This can’t be undone.`}
             confirm="Refund it"
-            disabled={busy}
-            onConfirm={() => submit(() => refund({ id }))}
+            onConfirm={() => refund({ id })}
           />
-        )}
-      </div>
-      <Problem>{problem}</Problem>
-    </li>
+        </Inline>
+      )}
+    </Row>
   )
 }
 
@@ -150,77 +145,66 @@ function Artists() {
   if (status === 'LoadingFirstPage') return null
 
   return (
-    <section className="mt-12">
-      <h2 className="text-3xl">Artists</h2>
-      <p className="mt-4 max-w-prose text-lg">
-        Hiding can be undone, and a hidden artist can’t put anything back up.
-        Removing is for good, though the same person could join again.
-      </p>
-      <ul className="mt-12">
+    <Section
+      title="Artists"
+      lead="Hiding can be undone, and a hidden artist can’t put anything back up. Removing is for good, though the same person could join again."
+    >
+      <Rows>
         {results.map((artist) => (
           <ArtistRow key={artist.id} artist={artist} />
         ))}
-      </ul>
+      </Rows>
       {status !== 'Exhausted' && (
         <ShowMore
-          disabled={status === 'LoadingMore'}
+          loading={status === 'LoadingMore'}
           onClick={() => loadMore(PAGE)}
         />
       )}
-    </section>
+    </Section>
   )
 }
 
 function ArtistRow({ artist }: { artist: Artist }) {
   const setHidden = useMutation(api.moderation.setArtistHidden)
   const remove = useMutation(api.moderation.removeArtist)
-  const { busy, problem, submit } = useSubmit()
-  const { id, hidden } = artist
+  const { id, name, slug, hidden, email, artworks } = artist
 
   return (
-    <li className="border-t border-hairline py-10">
-      <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
-        <h3 className="text-2xl font-medium">
-          {hidden ? (
-            <span className="text-grey">{artist.name} (hidden)</span>
-          ) : (
-            <Link
-              to="/artists/$slug"
-              params={{ slug: artist.slug }}
-              className="underline-offset-4 hover:underline"
-            >
-              {artist.name}
-            </Link>
-          )}
-        </h3>
-        {artist.email && <span className="text-grey">{artist.email}</span>}
-        <span className="flex flex-wrap gap-x-6 sm:ml-auto">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => submit(() => setHidden({ id, hidden: !hidden }))}
-            className="text-link cursor-pointer"
-          >
-            {hidden ? 'Show again' : 'Hide'}
-          </button>
-          <ConfirmButton
-            label="Remove"
-            question={`Delete ${artist.name} and all of their work for good?`}
-            confirm="Delete everything"
-            disabled={busy}
-            onConfirm={() => submit(() => remove({ id }))}
+    <Row
+      title={
+        hidden ? (
+          `${name} (hidden)`
+        ) : (
+          <Link to="/artists/$slug" params={{ slug }}>
+            {name}
+          </Link>
+        )
+      }
+      actions={
+        <>
+          <HideButton
+            hidden={hidden}
+            onToggle={() => setHidden({ id, hidden: !hidden })}
           />
-        </span>
-      </div>
-      <Problem>{problem}</Problem>
-      {artist.artworks.length > 0 && (
-        <ul className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-4 lg:grid-cols-6">
-          {artist.artworks.map((artwork) => (
+          <ConfirmButton
+            size="small"
+            label="Remove"
+            question={`Delete ${name} and all of their work for good?`}
+            confirm="Delete everything"
+            onConfirm={() => remove({ id })}
+          />
+        </>
+      }
+    >
+      {email && <Muted>{email}</Muted>}
+      {artworks.length > 0 && (
+        <Cards most={6}>
+          {artworks.map((artwork) => (
             <WorkTile key={artwork.id} artwork={artwork} />
           ))}
-        </ul>
+        </Cards>
       )}
-    </li>
+    </Row>
   )
 }
 
@@ -228,51 +212,51 @@ function WorkTile({ artwork }: { artwork: Artist['artworks'][number] }) {
   const setHidden = useMutation(api.moderation.setWorkHidden)
   const stopAuction = useMutation(api.moderation.stopAuction)
   const remove = useMutation(api.moderation.removeWork)
-  const { busy, problem, submit } = useSubmit()
-  const { id, hidden } = artwork
+  const { id, title, hidden, published, availability, imageUrl } = artwork
 
   return (
-    <li className="text-sm">
-      <img
-        src={artwork.imageUrl ?? undefined}
-        alt=""
-        className={`aspect-square w-full object-contain object-bottom ${hidden ? 'opacity-30' : ''}`}
-      />
-      <p className="mt-3 font-medium">{artwork.title}</p>
-      <p className="text-grey">
-        {hidden
-          ? 'Hidden'
-          : artwork.published
-            ? onSale[artwork.availability]
-            : 'Draft'}
-      </p>
-      <p className="mt-1 flex flex-wrap gap-x-4">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => submit(() => setHidden({ id, hidden: !hidden }))}
-          className="text-link cursor-pointer"
-        >
-          {hidden ? 'Show again' : 'Hide'}
-        </button>
-        {artwork.availability === 'auction' && (
+    <li>
+      <Mat picture={imageUrl ? { url: imageUrl, alt: '' } : null} faded={hidden} />
+      <Typography variant="subtitle2" sx={{ mt: 1.5 }}>
+        {title}
+      </Typography>
+      <Muted variant="body2">
+        {hidden ? 'Hidden' : published ? onSale[availability] : 'Draft'}
+      </Muted>
+      <Inline sx={{ gap: 0, mx: -1.25 }}>
+        <HideButton
+          hidden={hidden}
+          onToggle={() => setHidden({ id, hidden: !hidden })}
+        />
+        {availability === 'auction' && (
           <ConfirmButton
+            size="small"
             label="Stop the auction"
             question="Every bid is dropped, and nobody is charged."
             confirm="Stop it"
-            disabled={busy}
-            onConfirm={() => submit(() => stopAuction({ artworkId: id }))}
+            onConfirm={() => stopAuction({ artworkId: id })}
           />
         )}
         <ConfirmButton
+          size="small"
           label="Remove"
-          question="Delete it for good?"
+          question={`Delete “${title}” for good?`}
           confirm="Delete it"
-          disabled={busy}
-          onConfirm={() => submit(() => remove({ id }))}
+          onConfirm={() => remove({ id })}
         />
-      </p>
-      <Problem>{problem}</Problem>
+      </Inline>
     </li>
   )
 }
+
+const HideButton = ({
+  hidden,
+  onToggle,
+}: {
+  hidden: boolean
+  onToggle: () => Promise<unknown>
+}) => (
+  <ActionButton size="small" variant="text" onAction={onToggle}>
+    {hidden ? 'Show again' : 'Hide'}
+  </ActionButton>
+)

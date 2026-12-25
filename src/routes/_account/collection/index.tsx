@@ -1,7 +1,8 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from 'convex/react'
-import { ArtworkImage } from '#/components/ArtworkImage'
+import { ArtworkCard } from '#/components/ArtworkCard'
 import { formatPrice } from '#/lib/gallery'
+import { ButtonLink, Cards, Empty, PageTitle } from '#/ui'
 import { api } from '#convex/_generated/api'
 
 export const Route = createFileRoute('/_account/collection/')({
@@ -25,38 +26,25 @@ function YourCollection() {
 
   return (
     <>
-      <h1 className="text-4xl leading-none sm:text-6xl">Your collection</h1>
+      <PageTitle title="Your collection" />
       {orders.length === 0 ? (
-        <p className="mt-10 max-w-prose text-lg">
-          Nothing here yet. Work you buy hangs here.{' '}
-          <Link to="/artworks" className="text-link">
-            Look around
-          </Link>
-        </p>
+        <Empty action={<ButtonLink to="/artworks">Look around</ButtonLink>}>
+          Nothing here yet. Work you buy hangs here.
+        </Empty>
       ) : (
-        <ul className="mt-12 grid grid-cols-2 gap-x-5 gap-y-12 sm:gap-x-10 sm:gap-y-20 lg:grid-cols-3">
+        <Cards>
           {orders.map(({ id, status, amountCents, artwork }) => (
-            <li key={id}>
-              <Link to="/orders/$id" params={{ id }} className="group block">
-                {artwork && (
-                  <ArtworkImage
-                    image={artwork.image}
-                    className="aspect-square w-full object-contain object-bottom"
-                  />
-                )}
-                <span className="mt-4 block leading-snug font-medium underline-offset-4 group-hover:underline">
-                  {artwork?.title ?? 'An artwork that’s no longer here'}
-                </span>
-              </Link>
-              {artwork && (
-                <p className="leading-snug text-grey">{artwork.artist.name}</p>
-              )}
-              <p className="mt-1 leading-snug">
-                {standing[status]}, {formatPrice(amountCents)}
-              </p>
-            </li>
+            <ArtworkCard
+              key={id}
+              link={{ to: '/orders/$id', params: { id } }}
+              picture={artwork?.image}
+              title={artwork?.title ?? 'An artwork that’s no longer here'}
+            >
+              <div>{artwork?.artist.name}</div>
+              {standing[status]}, {formatPrice(amountCents)}
+            </ArtworkCard>
           ))}
-        </ul>
+        </Cards>
       )}
     </>
   )

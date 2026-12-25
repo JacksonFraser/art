@@ -1,10 +1,11 @@
 import { useAction } from 'convex/react'
 import type { Me } from '#/components/account/useMe'
-import { Field, Problem, Select } from '#/components/Field'
-import { useSubmit } from '#/lib/submit'
+import { Field, Form, Tick, Together } from '#/ui'
 import { api } from '#convex/_generated/api'
 
-const states = ['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA']
+const states = Object.fromEntries(
+  ['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA'].map((s) => [s, s]),
+)
 
 /**
  * What a patron gives before they can bid: where to send what they win, and a
@@ -19,33 +20,28 @@ export function CardForm({
   slug?: string
 }) {
   const save = useAction(api.cards.save)
-  const { busy, problem, submit } = useSubmit()
   const { deliverTo } = patron
 
   return (
-    <form
-      className="mt-8 grid max-w-xl gap-8"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        const text = (name: string) => String(form.get(name) ?? '')
-        void submit(async () =>
-          window.location.assign(
-            await save({
-              slug,
-              agreed: form.has('agreed'),
-              deliverTo: {
-                name: text('name'),
-                line1: text('line1'),
-                line2: text('line2') || undefined,
-                city: text('city'),
-                state: text('state'),
-                postcode: text('postcode'),
-              },
-            }),
-          ),
+    <Form
+      submit="Save a card with Stripe"
+      note="Stripe keeps the card. The gallery only sees its last four digits, and nothing is charged now."
+      onSubmit={async ({ text, ticked }) =>
+        window.location.assign(
+          await save({
+            slug,
+            agreed: ticked('agreed'),
+            deliverTo: {
+              name: text('name'),
+              line1: text('line1'),
+              line2: text('line2') || undefined,
+              city: text('city'),
+              state: text('state'),
+              postcode: text('postcode'),
+            },
+          }),
         )
-      }}
+      }
     >
       <Field
         label="Send it to"
@@ -70,7 +66,7 @@ export function CardForm({
         autoComplete="address-line2"
         defaultValue={deliverTo?.line2}
       />
-      <div className="grid gap-8 sm:grid-cols-[2fr_1fr_1fr]">
+      <Together widths="2fr 1fr 1fr">
         <Field
           label="Suburb or town"
           name="city"
@@ -79,20 +75,14 @@ export function CardForm({
           autoComplete="address-level2"
           defaultValue={deliverTo?.city}
         />
-        <Select
+        <Field
           label="State"
           name="state"
           required
+          options={states}
           autoComplete="address-level1"
           defaultValue={deliverTo?.state ?? ''}
-        >
-          <option value="" disabled>
-            Choose
-          </option>
-          {states.map((state) => (
-            <option key={state}>{state}</option>
-          ))}
-        </Select>
+        />
         <Field
           label="Postcode"
           name="postcode"
@@ -103,27 +93,12 @@ export function CardForm({
           autoComplete="postal-code"
           defaultValue={deliverTo?.postcode}
         />
-      </div>
-      <label className="flex cursor-pointer items-start gap-3">
-        <input
-          type="checkbox"
-          name="agreed"
-          required
-          className="mt-1 size-5 shrink-0 accent-black"
-        />
-        <span>
-          When I win an auction, the gallery can charge this card the amount I
-          bid, as soon as the auction ends. I can’t take a bid back.
-        </span>
-      </label>
-      <Problem>{problem}</Problem>
-      <button disabled={busy} className="button justify-self-start">
-        {busy ? 'Opening…' : 'Save a card with Stripe'}
-      </button>
-      <p className="text-sm text-grey">
-        Stripe keeps the card. The gallery only sees its last four digits, and
-        nothing is charged now.
-      </p>
-    </form>
+      </Together>
+      <Tick
+        name="agreed"
+        required
+        label="When I win an auction, the gallery can charge this card the amount I bid, as soon as the auction ends. I can’t take a bid back."
+      />
+    </Form>
   )
 }

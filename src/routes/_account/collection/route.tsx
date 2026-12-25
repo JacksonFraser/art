@@ -1,4 +1,4 @@
-import { Link, Outlet, createFileRoute } from '@tanstack/react-router'
+import { Outlet, createFileRoute } from '@tanstack/react-router'
 import { AccountPage } from '#/components/account/AccountPage'
 import { DetailsForm } from '#/components/account/DetailsForm'
 import { Opening } from '#/components/account/Opening'
@@ -6,6 +6,7 @@ import { SignIn } from '#/components/account/SignIn'
 import type { Me } from '#/components/account/useMe'
 import { useMe } from '#/components/account/useMe'
 import { pageTitle } from '#/lib/gallery'
+import { Link, PageTitle } from '#/ui'
 
 /** The patrons' side. */
 export const Route = createFileRoute('/_account/collection')({
@@ -20,11 +21,7 @@ function Collection() {
     return (
       <SignIn
         as="patron"
-        otherDoor={
-          <Link to="/studio" className="text-link">
-            Sign in as an artist
-          </Link>
-        }
+        otherDoor={<Link to="/studio">Sign in as an artist</Link>}
       />
     )
   }
@@ -38,25 +35,23 @@ function Collection() {
 function Register({ me }: { me: Me }) {
   return (
     <>
-      <h1 className="text-4xl leading-none sm:text-6xl">
-        Register as a patron
-      </h1>
-      <p className="mt-6 max-w-prose text-lg">
-        This is for your orders and never shows on the site. You can change it
-        later.
-      </p>
-      <p className="mt-4 max-w-prose text-grey">
-        {me.artist ? (
-          'You’re already an artist. This is a separate registration, on the same Google account.'
-        ) : (
+      <PageTitle
+        title="Register as a patron"
+        lead={
           <>
-            Here to sell?{' '}
-            <Link to="/studio" className="text-link">
-              Register as an artist
-            </Link>
+            This is for your orders and never shows on the site. You can change it{' '}
+            later.{' '}
+            {me.artist ? (
+              'You’re already an artist. This is a separate registration, on the same Google account.'
+            ) : (
+              <>
+                Here to sell?{' '}
+                <Link to="/studio">Register as an artist</Link>
+              </>
+            )}
           </>
-        )}
-      </p>
+        }
+      />
       <DetailsForm details={{ email: me.email }} />
     </>
   )

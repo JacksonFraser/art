@@ -1,13 +1,25 @@
+import geist from '@fontsource-variable/geist/index.css?url'
+import AppBar from '@mui/material/AppBar'
+import Toolbar from '@mui/material/Toolbar'
 import type { QueryClient } from '@tanstack/react-query'
 import {
   HeadContent,
-  Link,
   Outlet,
   Scripts,
   createRootRouteWithContext,
 } from '@tanstack/react-router'
 import type { ConvexReactClient } from 'convex/react'
-import styles from '../styles.css?url'
+import {
+  ButtonLink,
+  Container,
+  Dark,
+  Link,
+  Look,
+  Muted,
+  NavLink,
+  Stack,
+  Typography,
+} from '#/ui'
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -24,15 +36,12 @@ export const Route = createRootRouteWithContext<{
       },
     ],
     links: [
-      { rel: 'stylesheet', href: styles },
+      { rel: 'stylesheet', href: geist },
       { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
     ],
   }),
   component: Root,
 })
-
-const navLink =
-  'py-2 underline-offset-[0.4em] hover:underline aria-[current=page]:underline'
 
 function Root() {
   return (
@@ -41,33 +50,80 @@ function Root() {
         <HeadContent />
       </head>
       <body>
-        <header className="page flex items-center justify-between py-5">
-          <Link to="/" className="py-2 text-xl font-medium tracking-tight">
-            Art
-          </Link>
-          <nav aria-label="Main" className="flex gap-5 sm:gap-7">
-            <Link to="/artworks" className={navLink}>
-              Artworks
-            </Link>
-            <Link to="/artists" className={navLink}>
-              Artists
-            </Link>
-            <Link to="/account" className={navLink}>
-              Account
-            </Link>
-          </nav>
-        </header>
-        <Outlet />
-        <footer className="page mt-28 sm:mt-40">
-          <p className="flex flex-wrap justify-between gap-x-8 gap-y-2 border-t border-hairline py-8 text-sm text-grey">
-            <span>Every work here is one of a kind. A dot means it has sold.</span>
-            <Link to="/studio" className="text-link">
-              Sell your work here
-            </Link>
-          </p>
-        </footer>
+        <Look>
+          <Header />
+          <Outlet />
+          <Footer />
+        </Look>
         <Scripts />
       </body>
     </html>
+  )
+}
+
+function Header() {
+  return (
+    <AppBar
+      position="sticky"
+      color="transparent"
+      elevation={0}
+      sx={{
+        bgcolor: 'rgb(255 255 255 / 0.86)',
+        backdropFilter: 'blur(14px)',
+        borderBottom: 1,
+        borderColor: 'divider',
+      }}
+    >
+      <Container>
+        <Toolbar disableGutters sx={{ justifyContent: 'space-between' }}>
+          <Link
+            to="/"
+            underline="none"
+            sx={{ fontSize: '1.375rem', fontWeight: 700, letterSpacing: '-0.05em' }}
+          >
+            Art
+          </Link>
+          <Stack
+            component="nav"
+            aria-label="Main"
+            direction="row"
+            sx={{ gap: 0.5, mr: { xs: -1.25, sm: -1.75 } }}
+          >
+            <NavLink to="/artworks">Artworks</NavLink>
+            <NavLink to="/artists">Artists</NavLink>
+            <NavLink to="/account">Account</NavLink>
+          </Stack>
+        </Toolbar>
+      </Container>
+    </AppBar>
+  )
+}
+
+function Footer() {
+  return (
+    <Dark component="footer" sx={{ mt: { xs: 10, sm: 16 } }}>
+      <Container
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+          gap: 5,
+          py: { xs: 7, sm: 10 },
+        }}
+      >
+        <div>
+          <Typography component="p" variant="h1">
+            Art
+          </Typography>
+          <Muted sx={{ mt: 2 }}>
+            Every work here is one of a kind.
+          </Muted>
+        </div>
+        <ButtonLink to="/studio" variant="outlined">
+          Sell your work here
+        </ButtonLink>
+      </Container>
+    </Dark>
   )
 }

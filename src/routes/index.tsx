@@ -1,10 +1,23 @@
 import { convexQuery } from '@convex-dev/react-query'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
-import { ArtworkGrid } from '#/components/ArtworkGrid'
-import { ArtworkImage } from '#/components/ArtworkImage'
+import { createFileRoute } from '@tanstack/react-router'
+import { ArtworkGrid } from '#/components/ArtworkCard'
 import { SaleStatus } from '#/components/SaleStatus'
+import type { Artwork } from '#/lib/gallery'
 import { startOf } from '#/lib/pages'
+import {
+  ButtonLink,
+  Container,
+  Dark,
+  Inline,
+  Link,
+  Mat,
+  Muted,
+  Section,
+  Split,
+  Stack,
+  Typography,
+} from '#/ui'
 import { api } from '#convex/_generated/api'
 
 const latest = convexQuery(api.artworks.list, startOf(7))
@@ -19,44 +32,66 @@ function Home() {
   const [lead, ...rest] = data.page
 
   return (
-    <main className="page">
-      <h1 className="pt-10 pb-8 text-[clamp(2.25rem,6.2vw,5.5rem)] leading-none sm:pt-16 sm:pb-14">
-        Original work, straight from the artist
-      </h1>
-      {lead ? (
-        <>
-          <figure>
-            <Link to="/artworks/$slug" params={{ slug: lead.slug }}>
-              <ArtworkImage
-                image={lead.image}
-                eager
-                className="h-auto max-h-[85svh] w-full object-contain object-left"
-              />
-            </Link>
-            <figcaption className="mt-4 flex flex-wrap gap-x-6">
-              <Link
-                to="/artworks/$slug"
-                params={{ slug: lead.slug }}
-                className="font-medium underline-offset-4 hover:underline"
-              >
-                {lead.title}
-              </Link>
-              <span className="text-grey">{lead.artist.name}</span>
-              <SaleStatus artwork={lead} />
-            </figcaption>
-          </figure>
-
-          <div className="mt-24 mb-10 flex items-baseline justify-between gap-4 sm:mt-40 sm:mb-14">
-            <h2 className="text-3xl sm:text-4xl">New</h2>
-            <Link to="/artworks" className="text-link">
-              All artworks
-            </Link>
-          </div>
-          <ArtworkGrid artworks={rest} />
-        </>
-      ) : (
-        <p className="text-lg">The first artworks will hang here soon.</p>
+    <main>
+      <Dark>
+        <Container sx={{ py: { xs: 6, md: 10 } }}>
+          <Split>
+            <Stack sx={{ gap: 4, py: { md: 8 } }}>
+              <Typography variant="h1">
+                Original work, straight from the artist
+              </Typography>
+              <Typography variant="subtitle1" color="textSecondary">
+                {lead
+                  ? 'Every piece is one of a kind, and the person who made it sends it to you.'
+                  : 'The first artworks will hang here soon.'}
+              </Typography>
+              <Inline>
+                <ButtonLink to="/artworks" size="large">
+                  See the artworks
+                </ButtonLink>
+                <ButtonLink to="/studio" size="large" variant="outlined">
+                  Sell your work
+                </ButtonLink>
+              </Inline>
+            </Stack>
+            {lead && <Lead artwork={lead} />}
+          </Split>
+        </Container>
+      </Dark>
+      {rest.length > 0 && (
+        <Container>
+          <Section title="New">
+            <ArtworkGrid artworks={rest} />
+          </Section>
+        </Container>
       )}
     </main>
+  )
+}
+
+function Lead({ artwork }: { artwork: Artwork }) {
+  return (
+    <Link
+      to="/artworks/$slug"
+      params={{ slug: artwork.slug }}
+      underline="none"
+      sx={{ display: 'block' }}
+    >
+      <Mat picture={artwork.image} eager />
+      <Stack
+        direction="row"
+        sx={{ justifyContent: 'space-between', gap: 3, mt: 2 }}
+      >
+        <div>
+          <Typography component="h2" variant="subtitle2">
+            {artwork.title}
+          </Typography>
+          <Muted variant="body2">
+            {artwork.artist.name}
+          </Muted>
+        </div>
+        <SaleStatus artwork={artwork} />
+      </Stack>
+    </Link>
   )
 }

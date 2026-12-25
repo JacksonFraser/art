@@ -4,14 +4,20 @@ import { useState } from 'react'
 import { DetailsForm } from '#/components/account/DetailsForm'
 import { GoogleButton, GoogleProblem } from '#/components/account/SignIn'
 import { useMe } from '#/components/account/useMe'
-import { ConfirmButton } from '#/components/ConfirmButton'
-import { Field, Problem } from '#/components/Field'
 import type { Artwork } from '#/lib/gallery'
-import { formatMoment, formatPrice } from '#/lib/gallery'
-import { useSubmit } from '#/lib/submit'
+import { bids, formatMoment, formatPrice } from '#/lib/gallery'
+import {
+  Button,
+  ConfirmButton,
+  Field,
+  Muted,
+  Notice,
+  Stack,
+  Typography,
+} from '#/ui'
 import { api } from '#convex/_generated/api'
 import { CardForm } from './CardForm'
-import { Countdown } from './Countdown'
+import { Countdown } from '../Countdown'
 import { useSavedCard } from './useSavedCard'
 
 type Standing = NonNullable<FunctionReturnType<typeof api.auctions.bySlug>>
@@ -28,30 +34,26 @@ export function Auction({
 }) {
   const standing = useQuery(api.auctions.bySlug, { slug: artwork.slug })
   return (
-    <div className="mt-2 grid max-w-xl gap-2">
-      <p className="text-grey">
-        {bidCount === 0
-          ? 'No bids yet'
-          : bidCount === 1
-            ? '1 bid'
-            : `${bidCount} bids`}
+    <Stack sx={{ gap: 1 }}>
+      <Muted>
+        {bidCount === 0 ? 'No bids yet' : bids(bidCount)}
         {bidCount > 0 &&
           standing?.hasReserve &&
           (standing.reserveMet
             ? '. It has reached the artist’s lowest price.'
             : '. It hasn’t reached the artist’s lowest price yet.')}
-      </p>
-      <p>The auction ends {formatMoment(endsAt)}.</p>
-      <p className="text-grey">
+      </Muted>
+      <Typography>The auction ends {formatMoment(endsAt)}.</Typography>
+      <Muted>
         A bid in the last five minutes adds five more.
-      </p>
-      <Countdown until={endsAt} />
+      </Muted>
+      <Countdown until={endsAt} over="Ending now…" />
       {standing && (
-        <div className="mt-6">
+        <Stack sx={{ mt: 2, gap: 3, alignItems: 'flex-start' }}>
           <JoinIn artwork={artwork} standing={standing} cardSaved={cardSaved} />
-        </div>
+        </Stack>
       )}
-    </div>
+    </Stack>
   )
 }
 
@@ -74,15 +76,15 @@ function JoinIn({
   if (me?.patron?.card) return <BidForm slug={slug} standing={standing} />
   if (!open) {
     return (
-      <button type="button" className="button" onClick={() => setOpen(true)}>
+      <Button variant="contained" size="large" onClick={() => setOpen(true)}>
         Bid on it
-      </button>
+      </Button>
     )
   }
   if (me === null) {
     return (
       <>
-        <p className="mb-6 text-lg">Sign in as a patron to bid on this.</p>
+        <Typography>Sign in as a patron to bid on this.</Typography>
         <GoogleButton returnTo={`/artworks/${encodeURIComponent(slug)}`} />
         <GoogleProblem />
       </>
@@ -91,14 +93,14 @@ function JoinIn({
   if (!me.patron) {
     return (
       <>
-        <h2 className="text-2xl">Register as a patron to bid</h2>
+        <Typography variant="h3">Register as a patron to bid</Typography>
         <DetailsForm details={{ email: me.email }} />
       </>
     )
   }
   return (
     <>
-      <h2 className="text-2xl">Before your first bid</h2>
+      <Typography variant="h3">Before your first bid</Typography>
       <CardForm patron={me.patron} slug={slug} />
     </>
   )
@@ -106,60 +108,53 @@ function JoinIn({
 
 function BidForm({ slug, standing }: { slug: string; standing: Standing }) {
   const bid = useMutation(api.auctions.bid)
-  const { busy, problem, submit } = useSubmit()
   const { lowestNextCents: lowest, leading, outbid, reserveMet } = standing
   const [typed, setTyped] = useState('')
 
   if (leading && reserveMet) {
     return (
-      <p className="border border-black p-4">
+      <Notice>
         You’re the highest bidder. If nobody bids more, your card is charged
         when the auction ends.
-      </p>
+      </Notice>
     )
   }
 
   // Anyone else's bid moves this along, so only what's typed is kept.
   const amountCents = typed ? Math.round(Number(typed) * 100) : lowest
   return (
-    <div className="grid gap-6">
+    <>
       {leading && (
-        <p className="border border-black p-4">
+        <Notice>
           You’re the highest bidder, but it only sells if the bidding reaches
           the artist’s lowest price.
-        </p>
+        </Notice>
       )}
-      {outbid && (
-        <p className="border border-black p-4">Someone has bid more than you.</p>
-      )}
+      {outbid && <Notice>Someone has bid more than you.</Notice>}
       <Field
         label="Your bid in Australian dollars"
         type="number"
         min={lowest / 100}
-        step="0.01"
+        step={0.01}
         placeholder={String(lowest / 100)}
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
         hint={`${formatPrice(lowest)} or more, delivery within Australia included.`}
       />
-      <div>
-        <ConfirmButton
-          key={amountCents}
-          label={`Bid ${formatPrice(amountCents)}`}
-          question={`If you win, your card is charged ${formatPrice(amountCents)}. You can’t take a bid back.`}
-          confirm={`Bid ${formatPrice(amountCents)}`}
-          keep="Not yet"
-          prominent
-          disabled={busy || !(amountCents >= lowest)}
-          onConfirm={() =>
-            submit(async () => {
-              await bid({ slug, amountCents })
-              setTyped('')
-            })
-          }
-        />
-      </div>
-      <Problem>{problem}</Problem>
-    </div>
+      <ConfirmButton
+        key={amountCents}
+        variant="contained"
+        size="large"
+        label={`Bid ${formatPrice(amountCents)}`}
+        question={`If you win, your card is charged ${formatPrice(amountCents)}. You can’t take a bid back.`}
+        confirm={`Bid ${formatPrice(amountCents)}`}
+        keep="Not yet"
+        disabled={!(amountCents >= lowest)}
+        onConfirm={async () => {
+          await bid({ slug, amountCents })
+          setTyped('')
+        }}
+      />
+    </>
   )
 }

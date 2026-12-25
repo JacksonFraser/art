@@ -146,9 +146,15 @@ function leadlight(seed: number, colours: string[], spokes: number) {
     const next = random(seed)
     const [cx, cy] = [w / 2, h * 0.56]
     const reach = Math.hypot(w, h)
-    const radii = [0, 0.13, 0.24, 0.37, 1].map((r) => r * reach)
+    const rings: [number, number][] = [
+      [0, 0.13],
+      [0.13, 0.24],
+      [0.24, 0.37],
+      [0.37, 1],
+    ]
     let cells = ''
-    for (let ring = 0; ring < radii.length - 1; ring++) {
+    for (const [ring, [from, to]] of rings.entries()) {
+      const [inner, outer] = [from * reach, to * reach]
       const count = ring === 0 ? spokes / 2 : ring === 3 ? spokes * 1.5 : spokes
       const step = (2 * Math.PI) / count
       const turn = ring % 2 ? step / 2 : 0
@@ -156,7 +162,6 @@ function leadlight(seed: number, colours: string[], spokes: number) {
         const [a, b] = [i * step + turn, (i + 1) * step + turn]
         const at = (r: number, angle: number) =>
           `${n(cx + r * Math.cos(angle))} ${n(cy + r * Math.sin(angle))}`
-        const [inner, outer] = [radii[ring], radii[ring + 1]]
         const colour = colours[Math.floor(next() * colours.length)]
         cells += `<path d="M${at(inner, a)}L${at(outer, a)}A${n(outer)} ${n(outer)} 0 0 1 ${at(outer, b)}L${at(inner, b)}A${n(inner)} ${n(inner)} 0 0 0 ${at(inner, a)}Z" fill="${colour}" fill-opacity="${n(0.75 + next() * 0.25)}"/>`
       }

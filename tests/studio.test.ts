@@ -164,9 +164,9 @@ test('only the gallery’s own verified addresses get the controls', async () =>
   }
   const boss = await signIn(t, 'boss@example.com')
   expect((await boss.query(api.account.me))!.isAdmin).toBe(true)
-  expect((await boss.query(api.moderation.everyone))[0].email).toBe(
-    'mia@example.com',
-  )
+  expect(await boss.query(api.moderation.everyone)).toMatchObject([
+    { email: 'mia@example.com' },
+  ])
 })
 
 test('hidden work stays hidden whatever the artist does', async () => {
@@ -182,7 +182,7 @@ test('hidden work stays hidden whatever the artist does', async () => {
 test('hiding an artist takes everything of theirs down until it is undone', async () => {
   const { t, mia } = await withWork()
   const boss = await signIn(t, 'boss@example.com')
-  const [{ id }] = await boss.query(api.moderation.everyone)
+  const { id } = (await boss.query(api.moderation.everyone))[0]!
   await boss.mutation(api.moderation.setArtistHidden, { id, hidden: true })
 
   expect(await titles(t)).toEqual([])

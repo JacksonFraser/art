@@ -1,9 +1,20 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { api, internal } from '../convex/_generated/api'
-import { artist, find, patron, seeded, signIn } from './helpers'
+import { api } from '../convex/_generated/api'
+import {
+  artist,
+  buy,
+  find,
+  openForBusiness,
+  patron,
+  payable,
+  seeded,
+  signIn,
+  tell,
+} from './helpers'
 
 /** Selling and buying each take a registration, and one account can have both. */
 
+let stripe: ReturnType<typeof openForBusiness>
 const RIDGE = { slug: 'ridge-at-ten-past-five' }
 const details = { name: 'Sam', email: 'sam@example.com' }
 const profile = { name: 'Sam', bio: 'Paints.' }
@@ -22,12 +33,13 @@ const work = {
 
 beforeEach(() => {
   vi.useFakeTimers()
-  vi.stubEnv('BUYING', 'open')
+  stripe = openForBusiness()
   vi.stubEnv('GALLERY_ADMINS', 'boss@example.com')
 })
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 test('someone new can neither sell nor buy until they register', async () => {
@@ -39,7 +51,7 @@ test('someone new can neither sell nor buy until they register', async () => {
     artist: null,
     patron: null,
   })
-  await expect(sam.mutation(api.orders.start, RIDGE)).rejects.toThrow(
+  await expect(buy(sam, RIDGE.slug)).rejects.toThrow(
     'Register as a patron',
   )
   await expect(sam.mutation(api.studio.startUpload)).rejects.toThrow(
@@ -70,7 +82,7 @@ test('a patron cannot sell without registering as an artist', async () => {
 test('an artist cannot buy without registering as a patron', async () => {
   const t = await seeded()
   const mia = await artist(t, 'mia@example.com', 'Mia Okoro')
-  await expect(mia.mutation(api.orders.start, RIDGE)).rejects.toThrow(
+  await expect(buy(mia, RIDGE.slug)).rejects.toThrow(
     'Register as a patron',
   )
   expect((await find(t, RIDGE.slug)).availability).toBe('available')
@@ -78,7 +90,7 @@ test('an artist cannot buy without registering as a patron', async () => {
 
 test('one account can register as both, in either order', async () => {
   for (const artistFirst of [true, false]) {
-    const t = await seeded()
+    const t = await payable(await seeded())
     const sam = await signIn(t, 'sam@example.com')
     const register = [
       () => sam.mutation(api.studio.saveProfile, profile),
@@ -91,7 +103,7 @@ test('one account can register as both, in either order', async () => {
       patron: details,
     })
     await sam.mutation(api.studio.startUpload)
-    await sam.mutation(api.orders.start, RIDGE)
+    await buy(sam, RIDGE.slug)
     expect(await sam.query(api.collection.mine)).toHaveLength(1)
   }
 })
@@ -107,15 +119,16 @@ test('nobody can buy their own work', async () => {
     work,
     image: { storageId, width: 10, height: 10 },
   })
+  await payable(t)
   const own = { slug: 'low-tide' }
-  await expect(mia.mutation(api.orders.start, own)).rejects.toThrow('your own')
-  await (await patron(t)).mutation(api.orders.start, own)
+  await expect(buy(mia, own.slug)).rejects.toThrow('your own')
+  await buy(await patron(t), own.slug)
   expect((await find(t, own.slug)).availability).toBe('reserved')
 })
 
 test('nobody can buy without signing in', async () => {
   const t = await seeded()
-  await expect(t.mutation(api.orders.start, RIDGE)).rejects.toThrow(
+  await expect(buy(t, RIDGE.slug)).rejects.toThrow(
     'Sign in first',
   )
   await expect(
@@ -160,11 +173,11 @@ test('a patron has to give a name and a working email address', async () => {
 })
 
 test('an order belongs to its patron and to nobody else', async () => {
-  const t = await seeded()
+  const t = await payable(await seeded())
   const sam = await patron(t)
   const kim = await patron(t, 'kim@example.com')
   const mia = await artist(t, 'mia@example.com', 'Mia Okoro')
-  const orderId = await sam.mutation(api.orders.start, RIDGE)
+  const { orderId } = await buy(sam, RIDGE.slug)
 
   expect((await sam.query(api.orders.get, { orderId }))!.status).toBe(
     'awaitingPayment',
@@ -172,7 +185,7 @@ test('an order belongs to its patron and to nobody else', async () => {
   for (const other of [t, kim, mia]) {
     expect(await other.query(api.orders.get, { orderId })).toBeNull()
     await expect(
-      other.mutation(api.orders.cancel, { orderId }),
+      other.action(api.payments.cancel, { orderId }),
     ).rejects.toThrow('isn’t yours')
     expect(await other.query(api.collection.mine)).toEqual([])
   }
@@ -181,29 +194,26 @@ test('an order belongs to its patron and to nobody else', async () => {
 })
 
 test('a collection holds what was bought, and drops what was let go', async () => {
-  const t = await seeded()
+  const t = await payable(await seeded())
   const sam = await patron(t)
-  const orderId = await sam.mutation(api.orders.start, RIDGE)
+  const { orderId } = await buy(sam, RIDGE.slug)
   const [held] = await sam.query(api.collection.mine)
   expect(held).toMatchObject({ status: 'awaitingPayment', artwork: RIDGE })
 
-  await sam.mutation(api.orders.cancel, { orderId })
+  await sam.action(api.payments.cancel, { orderId })
   expect(await sam.query(api.collection.mine)).toEqual([])
 
-  const again = await sam.mutation(api.orders.start, RIDGE)
-  await t.mutation(internal.orders.markPaid, {
-    orderId: again,
-    paymentReference: 'pay_1',
-  })
+  const { orderId: again, sessionId } = await buy(sam, RIDGE.slug)
+  await tell(t, 'checkout.session.completed', stripe.pay(sessionId))
   const mine = await sam.query(api.collection.mine)
   expect(mine).toHaveLength(1)
   expect(mine[0]).toMatchObject({ id: again, status: 'paid' })
 })
 
 test('an order keeps the details it was made with', async () => {
-  const t = await seeded()
+  const t = await payable(await seeded())
   const sam = await patron(t)
-  const orderId = await sam.mutation(api.orders.start, RIDGE)
+  const { orderId } = await buy(sam, RIDGE.slug)
   await sam.mutation(api.collection.saveDetails, {
     name: 'Samira Buyer',
     email: 'new@example.com',

@@ -1,13 +1,20 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useQuery } from 'convex/react'
+import { useMe } from '#/components/account/useMe'
 import { formatPrice, onSale } from '#/lib/gallery'
 import { api } from '#convex/_generated/api'
 
 export const Route = createFileRoute('/_account/studio/')({ component: YourWork })
 
 function YourWork() {
+  const me = useMe()
   const works = useQuery(api.studio.myWork)
   if (!works) return null
+
+  const payouts = me?.artist?.payouts
+  const cannotSell =
+    (payouts === 'notStarted' || payouts === 'unfinished') &&
+    works.some((work) => work.availability === 'available')
 
   return (
     <>
@@ -17,6 +24,14 @@ function YourWork() {
           Add an artwork
         </Link>
       </div>
+      {cannotSell && (
+        <p className="mt-8 border border-black p-4">
+          Nobody can buy your work until the gallery can pay you.{' '}
+          <Link to="/studio/payouts" className="text-link">
+            Set that up
+          </Link>
+        </p>
+      )}
       {works.length === 0 ? (
         <p className="mt-10 max-w-prose text-lg">
           Nothing here yet. Your page appears under Artists once your first

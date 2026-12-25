@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import { query } from './_generated/server'
 import { artworkCard, toCard, toCards } from './model'
 import { medium } from './schema'
+import { buyingOpen } from './stripe'
 
 const MAX_PAGE = 200
 
@@ -53,6 +54,8 @@ export const bySlug = query({
       artwork: artworkCard,
       description: v.string(),
       materials: v.string(),
+      /** For sale, by an artist who can be paid, in a gallery that's open. */
+      canBuy: v.boolean(),
       moreByArtist: v.array(artworkCard),
     }),
   ),
@@ -66,6 +69,7 @@ export const bySlug = query({
     const card = await toCard(ctx, artwork)
     if (!card) return null
 
+    const artist = await ctx.db.get(artwork.artistId)
     const others = await ctx.db
       .query('artworks')
       .withIndex('by_artist_on_show', (q) =>
@@ -78,6 +82,10 @@ export const bySlug = query({
       artwork: card,
       description: artwork.description,
       materials: artwork.materials,
+      canBuy:
+        buyingOpen() &&
+        artwork.availability === 'available' &&
+        artist?.payoutsReady === true,
       moreByArtist: await toCards(
         ctx,
         others.filter((other) => other._id !== artwork._id).slice(0, 4),

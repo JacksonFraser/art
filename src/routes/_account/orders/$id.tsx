@@ -1,14 +1,17 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useMutation, useQuery } from 'convex/react'
+import { useAction, useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
+import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { AccountPage } from '#/components/account/AccountPage'
 import { Opening } from '#/components/account/Opening'
 import { GoogleButton, GoogleProblem } from '#/components/account/SignIn'
 import { useMe } from '#/components/account/useMe'
-import { Problem } from '#/components/Field'
+import { Address } from '#/components/Address'
+import { ConfirmButton } from '#/components/ConfirmButton'
+import { Problem, TextArea } from '#/components/Field'
 import { NotFound } from '#/components/NotFound'
-import { formatPrice, pageTitle } from '#/lib/gallery'
+import { formatDate, formatPrice, pageTitle } from '#/lib/gallery'
 import { useSubmit } from '#/lib/submit'
 import { api } from '#convex/_generated/api'
 
@@ -16,25 +19,12 @@ type OrderDetails = NonNullable<FunctionReturnType<typeof api.orders.get>>
 
 /** Only the patron who made the order can open it. */
 export const Route = createFileRoute('/_account/orders/$id')({
+  /** Stripe sends people back with `paid` once they've paid. */
+  validateSearch: ({ paid }: Record<string, unknown>): { paid?: true } =>
+    paid ? { paid: true } : {},
   head: () => ({ meta: [{ title: pageTitle('Your order') }] }),
   component: OrderPage,
 })
-
-const headings = {
-  awaitingPayment: 'It’s held for you',
-  paid: 'It’s yours',
-  expired: 'The time ran out',
-  cancelled: 'Order cancelled',
-  refundDue: 'We owe you a refund',
-}
-
-const explanations = {
-  paid: 'Your payment came through. The artist will write to you about delivery.',
-  expired: 'You haven’t been charged, and the artwork is back on sale.',
-  cancelled: 'You haven’t been charged, and the artwork is back on sale.',
-  refundDue:
-    'Your payment arrived after the time ran out, and the artwork had already gone. You’ll get all of it back.',
-}
 
 function OrderPage() {
   const { id } = Route.useParams()
@@ -59,13 +49,88 @@ function OrderPage() {
 }
 
 function Order({ order }: { order: OrderDetails }) {
-  const cancel = useMutation(api.orders.cancel)
-  const { busy, problem, submit } = useSubmit()
+  const { paid } = Route.useSearch()
+  const artist = order.artist ?? 'The artist'
+  switch (order.status) {
+    case 'awaitingPayment':
+      return paid ? (
+        <Confirming order={order} />
+      ) : (
+        <Page order={order} heading="It’s held for you">
+          <Pay order={order} />
+        </Page>
+      )
+    case 'paid':
+      return (
+        <Page order={order} heading="It’s yours">
+          <p>
+            Your payment came through, and {artist} can see where to send it.
+            The gallery keeps your money until it arrives.
+          </p>
+          {order.sendBy && (
+            <p>
+              If it hasn’t been sent by {formatDate(order.sendBy)}, you’ll get
+              all of it back.
+            </p>
+          )}
+          <Trouble order={order} />
+        </Page>
+      )
+    case 'sent':
+      return (
+        <Page order={order} heading="It’s on its way">
+          <p>
+            {artist} has sent it.
+            {order.tracking && ` The tracking number is ${order.tracking}.`}
+          </p>
+          <Arrival order={order} />
+          <Trouble order={order} />
+        </Page>
+      )
+    case 'arrived':
+      return (
+        <Page order={order} heading="It’s yours">
+          <p>It has arrived, so {artist} gets paid. Enjoy it.</p>
+        </Page>
+      )
+    case 'expired':
+    case 'cancelled':
+      return (
+        <Page
+          order={order}
+          heading={
+            order.status === 'expired' ? 'The time ran out' : 'Order cancelled'
+          }
+        >
+          <p>You haven’t been charged, and the artwork is back on sale.</p>
+        </Page>
+      )
+    case 'refundDue':
+    case 'refunded':
+      return (
+        <Page order={order} heading="You’re getting a refund">
+          <p>
+            {order.status === 'refunded'
+              ? 'All of your money is on its way back to the card you paid with. Your bank can take a week or two to show it.'
+              : 'All of your money will go back to the card you paid with.'}
+          </p>
+        </Page>
+      )
+  }
+}
 
-  const { status, artwork } = order
+function Page({
+  order: { artwork, amountCents, deliverTo },
+  heading,
+  children,
+}: {
+  order: OrderDetails
+  heading: string
+  children: ReactNode
+}) {
   return (
     <>
-      <h1 className="text-4xl leading-none sm:text-6xl">{headings[status]}</h1>
+      <h1 className="text-4xl leading-none sm:text-6xl">{heading}</h1>
       <p className="mt-6 text-lg">
         {artwork && (
           <Link
@@ -77,29 +142,130 @@ function Order({ order }: { order: OrderDetails }) {
           </Link>
         )}
         {artwork && ', '}
-        {formatPrice(order.amountCents)}
+        {formatPrice(amountCents)}
       </p>
-      {status === 'awaitingPayment' ? (
-        <>
-          <TimeLeft until={order.holdEndsAt} />
-          {/* The payment provider's page opens from here. */}
-          <p className="mt-8 max-w-prose border border-black p-4">
-            Payment isn’t connected yet, so this is as far as an order goes.
-          </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => submit(() => cancel({ orderId: order.id }))}
-            className="text-link mt-8 cursor-pointer"
-          >
-            Cancel and let it go
-          </button>
-          <Problem>{problem}</Problem>
-        </>
-      ) : (
-        <p className="mt-6 max-w-prose text-lg">{explanations[status]}</p>
+      <div className="mt-6 grid max-w-prose gap-6 text-lg">{children}</div>
+      {deliverTo && (
+        <div className="mt-12 text-grey">
+          <Address to={deliverTo} />
+        </div>
       )}
     </>
+  )
+}
+
+function Pay({ order: { id: orderId, payAt, payBy } }: { order: OrderDetails }) {
+  const cancel = useAction(api.payments.cancel)
+  const { busy, problem, submit } = useSubmit()
+  return (
+    <>
+      <TimeLeft until={payBy} />
+      {payAt && (
+        <a href={payAt} className="button justify-self-start">
+          Pay now
+        </a>
+      )}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => submit(() => cancel({ orderId }))}
+        className="text-link cursor-pointer justify-self-start"
+      >
+        Cancel and let it go
+      </button>
+      <Problem>{problem}</Problem>
+    </>
+  )
+}
+
+/** Back from Stripe. This page changes by itself once the payment is recorded. */
+function Confirming({ order }: { order: OrderDetails }) {
+  const check = useAction(api.payments.check)
+  const { problem, submit } = useSubmit()
+  const { id: orderId } = order
+  useEffect(() => {
+    void submit(() => check({ orderId }))
+    // Once is enough: Stripe also tells the gallery itself.
+  }, [orderId])
+  return (
+    <Page order={order} heading="Confirming your payment">
+      <p>This usually takes a few seconds.</p>
+      <Problem>{problem}</Problem>
+    </Page>
+  )
+}
+
+function Arrival({ order: { id: orderId, settlesAt } }: { order: OrderDetails }) {
+  const confirmArrival = useMutation(api.orders.confirmArrival)
+  const { busy, problem, submit } = useSubmit()
+  return (
+    <>
+      <p>
+        Tell us when you have it, so the artist gets paid.
+        {settlesAt &&
+          ` If you don’t say anything by ${formatDate(settlesAt)}, it counts as arrived.`}
+      </p>
+      <div>
+        <ConfirmButton
+          label="It arrived"
+          question="This pays the artist, and can’t be undone."
+          confirm="Pay them"
+          keep="Not yet"
+          prominent
+          disabled={busy}
+          onConfirm={() => submit(() => confirmArrival({ orderId }))}
+        />
+      </div>
+      <Problem>{problem}</Problem>
+    </>
+  )
+}
+
+function Trouble({ order: { id: orderId, ...order } }: { order: OrderDetails }) {
+  const reportProblem = useMutation(api.orders.reportProblem)
+  const [open, setOpen] = useState(false)
+  const { busy, problem, submit } = useSubmit()
+
+  if (order.problem) {
+    return (
+      <p className="border border-black p-4">
+        You told the gallery: “{order.problem}” It’s keeping your money until
+        this is settled.
+      </p>
+    )
+  }
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-link cursor-pointer justify-self-start"
+      >
+        Something’s wrong
+      </button>
+    )
+  }
+  return (
+    <form
+      className="grid gap-6"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const said = String(new FormData(event.currentTarget).get('problem'))
+        void submit(() => reportProblem({ orderId, problem: said }))
+      }}
+    >
+      <TextArea
+        label="What’s wrong?"
+        name="problem"
+        required
+        maxLength={1000}
+        hint="The gallery and the artist can both read this. Nobody is paid until it’s settled."
+      />
+      <button disabled={busy} className="button justify-self-start">
+        Tell the gallery
+      </button>
+      <Problem>{problem}</Problem>
+    </form>
   )
 }
 
@@ -115,5 +281,5 @@ function TimeLeft({ until }: { until: number }) {
 
   const seconds = Math.max(0, Math.round((until - now) / 1000))
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-  return <p className="mt-6 text-2xl tabular-nums">{clock} left to pay</p>
+  return <p className="text-2xl tabular-nums">{clock} left to pay</p>
 }

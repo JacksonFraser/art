@@ -1,7 +1,9 @@
 import { v } from 'convex/values'
+import type { Doc } from './_generated/dataModel'
 import { query } from './_generated/server'
 import { artistOf, currentUser, isAdmin, patronOf } from './access'
 import { patronFields } from './collection'
+import { paymentsAreConnected } from './stripe'
 import { profileFields } from './studio'
 
 /** Who is signed in, and what they've registered as. */
@@ -16,7 +18,18 @@ export const me = query({
       /** Each is null until they register for it. */
       artist: v.union(
         v.null(),
-        v.object({ ...profileFields, slug: v.string(), hidden: v.boolean() }),
+        v.object({
+          ...profileFields,
+          slug: v.string(),
+          hidden: v.boolean(),
+          /** Null while the gallery itself has no way to pay anyone. */
+          payouts: v.union(
+            v.null(),
+            v.literal('notStarted'),
+            v.literal('unfinished'),
+            v.literal('ready'),
+          ),
+        }),
       ),
       patron: v.union(v.null(), v.object(patronFields)),
     }),
@@ -37,8 +50,15 @@ export const me = query({
         bio: artist.bio,
         slug: artist.slug,
         hidden: artist.hidden,
+        payouts: payoutsOf(artist),
       },
       patron: patron && { name: patron.name, email: patron.email },
     }
   },
 })
+
+function payoutsOf(artist: Doc<'artists'>) {
+  if (!paymentsAreConnected()) return null
+  if (artist.payoutsReady) return 'ready' as const
+  return artist.stripeAccountId ? ('unfinished' as const) : ('notStarted' as const)
+}

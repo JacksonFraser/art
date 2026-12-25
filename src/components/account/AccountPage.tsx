@@ -34,6 +34,16 @@ export function AccountPage({
             <Link to="/studio/profile" className={link}>
               Your page
             </Link>
+            {me.artist.payouts && (
+              <>
+                <Link to="/studio/sales" className={link}>
+                  Your sales
+                </Link>
+                <Link to="/studio/payouts" className={link}>
+                  Getting paid
+                </Link>
+              </>
+            )}
           </>
         )}
         {side === 'patron' && me.patron && (

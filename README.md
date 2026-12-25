@@ -47,9 +47,9 @@ A push to `master` or `gallery-first-version` that changes `convex/` tests the c
 - The live redirect URI for Google is `https://colorful-stork-59.convex.site/oauth/google/callback`.
 - Google sign-in is set up there. Google accepts the client, and the two settings are only ever changed in the Convex dashboard.
 
-## Put the website online
+## The live website
 
-The site runs on [Vercel](https://vercel.com/docs/frameworks/full-stack/tanstack-start). `vercel.json` picks the framework and a region, so importing the repo needs one environment variable, for Production and Preview:
+The site is at https://art-gallery-psi-beryl.vercel.app. It runs on [Vercel](https://vercel.com/docs/frameworks/full-stack/tanstack-start). `vercel.json` picks the framework and a region, so importing the repo needs one environment variable, for Production and Preview:
 
 - `VITE_CONVEX_URL`: `https://colorful-stork-59.convex.cloud`. It isn't a secret. Every visitor's browser connects to it.
 

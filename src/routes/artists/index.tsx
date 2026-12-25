@@ -18,6 +18,14 @@ function Artists() {
   return (
     <main className="page pt-10 sm:pt-16">
       <h1 className="text-4xl leading-none sm:text-6xl">Artists</h1>
+      {data.length === 0 && (
+        <p className="py-10 text-lg">
+          Nobody is on show yet.{' '}
+          <Link to="/studio" className="text-link">
+            Be the first
+          </Link>
+        </p>
+      )}
       <ul className="mt-10 sm:mt-16">
         {data.map((artist) => (
           <li

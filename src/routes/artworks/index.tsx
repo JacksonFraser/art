@@ -107,13 +107,21 @@ function Artworks() {
       )}
       {data?.artworks.length === 0 && (
         <p className="py-10 text-lg">
-          Nothing like that is on the walls right now.{' '}
-          <Link
-            to="/artworks"
-            className="text-link"
-          >
-            See everything
-          </Link>
+          {medium || available ? (
+            <>
+              Nothing like that is on the walls right now.{' '}
+              <Link to="/artworks" className="text-link">
+                See everything
+              </Link>
+            </>
+          ) : (
+            <>
+              The walls are empty for now.{' '}
+              <Link to="/studio" className="text-link">
+                Hang the first artwork
+              </Link>
+            </>
+          )}
         </p>
       )}
       {data?.hasMore && (

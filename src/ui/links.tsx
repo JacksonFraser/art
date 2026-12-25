@@ -38,3 +38,8 @@ export const FilterLink = createLink((props: ChipProps<'a'>) => (
 export const EmailLink = ({ to }: { to: string }) => (
   <MuiLink href={`mailto:${to}`}>{to}</MuiLink>
 )
+
+/** A page on somebody else's site. */
+export const OutsideLink = ({ href, children }: { href: string; children: string }) => (
+  <MuiLink href={href}>{children}</MuiLink>
+)

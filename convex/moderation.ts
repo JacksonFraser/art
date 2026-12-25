@@ -1,7 +1,8 @@
 import { ConvexError, v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import { requireAdmin } from './access'
-import { artworksBy, syncVisibility } from './model'
+import { end } from './auctions'
+import { artworksBy, runningAuction, syncVisibility } from './model'
 import { giveBack, stillHolding } from './orders'
 import { availability, orderStatus } from './schema'
 import { deleteWork } from './studio'
@@ -82,6 +83,19 @@ export const setWorkHidden = mutation({
     await ctx.db.patch(id, { hidden })
     await syncVisibility(ctx, artwork.artistId)
     return null
+  },
+})
+
+/** Stop an auction whatever the bids. Nobody is charged. */
+export const stopAuction = mutation({
+  args: { artworkId: v.id('artworks') },
+  returns: v.null(),
+  handler: async (ctx, { artworkId }) => {
+    await requireAdmin(ctx)
+    const artwork = await ctx.db.get(artworkId)
+    const auction = artwork && (await runningAuction(ctx, artwork))
+    if (!auction) throw new ConvexError('That auction is already over.')
+    return await end(ctx, auction, 'stopped')
   },
 })
 

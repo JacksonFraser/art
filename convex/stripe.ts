@@ -16,6 +16,13 @@ export const SEND_WITHIN_MS = 30 * DAY_MS
 /** A work counts as arrived by then, unless the patron reports a problem. */
 export const ARRIVES_WITHIN_MS = 14 * DAY_MS
 
+/** A bid this close to the end moves the end back by as much again. */
+export const LAST_MINUTES_MS = 5 * 60 * 1000
+/** How long a winner has to pay by hand when their card is refused. */
+export const WINNER_PAYS_WITHIN_MS = 2 * DAY_MS
+export const SHORTEST_AUCTION_MS = 60 * 60 * 1000
+export const LONGEST_AUCTION_MS = 30 * DAY_MS
+
 /** Stripe won't let a payment page expire in under 30 minutes. */
 export const CHECKOUT_MS = 31 * 60 * 1000
 /** A little longer, so nobody can pay for an artwork that's back on sale. */
@@ -52,6 +59,10 @@ export function stripe() {
     telemetry: false,
   })
 }
+
+/** Stripe gives either an id or the whole thing, depending on what was asked. */
+export const idOf = (thing: string | { id: string } | null) =>
+  typeof thing === 'string' ? thing : (thing?.id ?? null)
 
 export function pageAddress(path: string) {
   if (!env.SITE_URL) throw new ConvexError('Payments aren’t connected yet.')

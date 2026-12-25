@@ -29,9 +29,23 @@ const day = new Intl.DateTimeFormat('en-AU', { dateStyle: 'long' })
 
 export const formatDate = (time: number) => day.format(time)
 
+/** One time zone for everyone, so the server and every bidder say the same. */
+const moment = new Intl.DateTimeFormat('en-AU', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'Australia/Sydney',
+})
+
+export const formatMoment = (time: number) =>
+  `${moment.format(time)}, Sydney time`
+
 export const onSale: Record<Availability, string> = {
   notForSale: 'Not for sale',
   available: 'For sale',
+  auction: 'In an auction',
   reserved: 'Being bought',
   sold: 'Sold',
 }

@@ -20,12 +20,37 @@ export const artworkCard = v.object({
   }),
   availability,
   priceCents: v.optional(v.number()),
+  /** Only while it's in an auction. */
+  auction: v.optional(
+    v.object({
+      endsAt: v.number(),
+      /** The highest bid, or where bidding starts. */
+      priceCents: v.number(),
+      bidCount: v.number(),
+    }),
+  ),
 })
 
+/** Whether work that nobody has bought or bid on is for sale. */
+export const restingAvailability = (priceCents: number | undefined) =>
+  priceCents === undefined ? ('notForSale' as const) : ('available' as const)
+
+/** The auction an artwork is in now, if it's in one. */
+export async function runningAuction(ctx: QueryCtx, artwork: Doc<'artworks'>) {
+  if (artwork.availability !== 'auction') return null
+  const latest = await ctx.db
+    .query('auctions')
+    .withIndex('by_artwork', (q) => q.eq('artworkId', artwork._id))
+    .order('desc')
+    .first()
+  return latest?.status === 'running' ? latest : null
+}
+
 export async function toCard(ctx: QueryCtx, artwork: Doc<'artworks'>) {
-  const [artist, url] = await Promise.all([
+  const [artist, url, auction] = await Promise.all([
     ctx.db.get(artwork.artistId),
     ctx.storage.getUrl(artwork.image.storageId),
+    runningAuction(ctx, artwork),
   ])
   // An artwork that lost its artist or its picture has nothing to show.
   if (!artist || !url) return null
@@ -42,6 +67,13 @@ export async function toCard(ctx: QueryCtx, artwork: Doc<'artworks'>) {
     image: { url, width, height, alt },
     availability: artwork.availability,
     priceCents: artwork.priceCents,
+    auction: auction
+      ? {
+          endsAt: auction.endsAt,
+          priceCents: auction.top?.amountCents ?? auction.startCents,
+          bidCount: auction.bidCount,
+        }
+      : undefined,
   }
 }
 

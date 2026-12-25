@@ -3,7 +3,7 @@ import { formatPrice } from '#/lib/gallery'
 
 /** Galleries put a dot beside a sold work, and half a dot while it's held. */
 export function SaleStatus({
-  artwork: { availability, priceCents },
+  artwork: { availability, priceCents, auction },
 }: {
   artwork: Artwork
 }) {
@@ -11,6 +11,14 @@ export function SaleStatus({
     case 'available':
       return priceCents === undefined ? null : (
         <span>{formatPrice(priceCents)}</span>
+      )
+    case 'auction':
+      if (!auction) return <span>Auction ending</span>
+      return (
+        <span>
+          {auction.bidCount > 0 ? 'Bid of ' : 'Bids from '}
+          {formatPrice(auction.priceCents)}
+        </span>
       )
     case 'reserved':
       return (

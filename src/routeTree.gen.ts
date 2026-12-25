@@ -21,6 +21,7 @@ import { Route as ArtworksIndexRouteImport } from './routes/artworks/index'
 import { Route as ArtworksSlugRouteImport } from './routes/artworks/$slug'
 import { Route as AccountBuySlugRouteImport } from './routes/_account/buy/$slug'
 import { Route as AccountCollectionIndexRouteImport } from './routes/_account/collection/index'
+import { Route as AccountCollectionBidsRouteImport } from './routes/_account/collection/bids'
 import { Route as AccountCollectionDetailsRouteImport } from './routes/_account/collection/details'
 import { Route as AccountOrdersIdRouteImport } from './routes/_account/orders/$id'
 import { Route as AccountStudioIndexRouteImport } from './routes/_account/studio/index'
@@ -89,6 +90,11 @@ const AccountCollectionIndexRoute = AccountCollectionIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AccountCollectionRouteRoute,
 } as any)
+const AccountCollectionBidsRoute = AccountCollectionBidsRouteImport.update({
+  id: '/bids',
+  path: '/bids',
+  getParentRoute: () => AccountCollectionRouteRoute,
+} as any)
 const AccountCollectionDetailsRoute =
   AccountCollectionDetailsRouteImport.update({
     id: '/details',
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/artists/': typeof ArtistsIndexRoute
   '/artworks/': typeof ArtworksIndexRoute
   '/buy/$slug': typeof AccountBuySlugRoute
+  '/collection/bids': typeof AccountCollectionBidsRoute
   '/collection/details': typeof AccountCollectionDetailsRoute
   '/orders/$id': typeof AccountOrdersIdRoute
   '/studio/$id': typeof AccountStudioIdRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/artists': typeof ArtistsIndexRoute
   '/artworks': typeof ArtworksIndexRoute
   '/buy/$slug': typeof AccountBuySlugRoute
+  '/collection/bids': typeof AccountCollectionBidsRoute
   '/collection/details': typeof AccountCollectionDetailsRoute
   '/orders/$id': typeof AccountOrdersIdRoute
   '/studio/$id': typeof AccountStudioIdRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/artists/': typeof ArtistsIndexRoute
   '/artworks/': typeof ArtworksIndexRoute
   '/_account/buy/$slug': typeof AccountBuySlugRoute
+  '/_account/collection/bids': typeof AccountCollectionBidsRoute
   '/_account/collection/details': typeof AccountCollectionDetailsRoute
   '/_account/orders/$id': typeof AccountOrdersIdRoute
   '/_account/studio/$id': typeof AccountStudioIdRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/artists/'
     | '/artworks/'
     | '/buy/$slug'
+    | '/collection/bids'
     | '/collection/details'
     | '/orders/$id'
     | '/studio/$id'
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/artists'
     | '/artworks'
     | '/buy/$slug'
+    | '/collection/bids'
     | '/collection/details'
     | '/orders/$id'
     | '/studio/$id'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/artists/'
     | '/artworks/'
     | '/_account/buy/$slug'
+    | '/_account/collection/bids'
     | '/_account/collection/details'
     | '/_account/orders/$id'
     | '/_account/studio/$id'
@@ -354,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountCollectionIndexRouteImport
       parentRoute: typeof AccountCollectionRouteRoute
     }
+    '/_account/collection/bids': {
+      id: '/_account/collection/bids'
+      path: '/bids'
+      fullPath: '/collection/bids'
+      preLoaderRoute: typeof AccountCollectionBidsRouteImport
+      parentRoute: typeof AccountCollectionRouteRoute
+    }
     '/_account/collection/details': {
       id: '/_account/collection/details'
       path: '/details'
@@ -414,12 +433,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AccountCollectionRouteRouteChildren {
+  AccountCollectionBidsRoute: typeof AccountCollectionBidsRoute
   AccountCollectionDetailsRoute: typeof AccountCollectionDetailsRoute
   AccountCollectionIndexRoute: typeof AccountCollectionIndexRoute
 }
 
 const AccountCollectionRouteRouteChildren: AccountCollectionRouteRouteChildren =
   {
+    AccountCollectionBidsRoute: AccountCollectionBidsRoute,
     AccountCollectionDetailsRoute: AccountCollectionDetailsRoute,
     AccountCollectionIndexRoute: AccountCollectionIndexRoute,
   }

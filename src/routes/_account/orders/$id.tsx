@@ -11,7 +11,12 @@ import { Address } from '#/components/Address'
 import { ConfirmButton } from '#/components/ConfirmButton'
 import { Problem, TextArea } from '#/components/Field'
 import { NotFound } from '#/components/NotFound'
-import { formatDate, formatPrice, pageTitle } from '#/lib/gallery'
+import {
+  formatDate,
+  formatMoment,
+  formatPrice,
+  pageTitle,
+} from '#/lib/gallery'
 import { useSubmit } from '#/lib/submit'
 import { api } from '#convex/_generated/api'
 
@@ -53,6 +58,7 @@ function Order({ order }: { order: OrderDetails }) {
   const artist = order.artist ?? 'The artist'
   switch (order.status) {
     case 'awaitingPayment':
+      if (order.won && !paid) return <Won order={order} />
       return paid ? (
         <Confirming order={order} />
       ) : (
@@ -175,6 +181,40 @@ function Pay({ order: { id: orderId, payAt, payBy } }: { order: OrderDetails }) 
       </button>
       <Problem>{problem}</Problem>
     </>
+  )
+}
+
+/** Their card is normally charged within seconds, and then the page changes. */
+function Won({ order }: { order: OrderDetails }) {
+  const payForWin = useAction(api.payments.payForWin)
+  const { busy, problem, submit } = useSubmit()
+  if (order.won === 'charging') {
+    return (
+      <Page order={order} heading="You won it">
+        <p>The gallery is charging your card. This usually takes a few seconds.</p>
+      </Page>
+    )
+  }
+  return (
+    <Page order={order} heading="You won it">
+      <p>
+        Your bank refused the card you saved, so you haven’t been charged. Pay
+        by {formatMoment(order.payBy)}, or it goes back to the artist.
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          submit(async () =>
+            window.location.assign(await payForWin({ orderId: order.id })),
+          )
+        }
+        className="button justify-self-start"
+      >
+        {busy ? 'Opening…' : 'Pay now'}
+      </button>
+      <Problem>{problem}</Problem>
+    </Page>
   )
 }
 

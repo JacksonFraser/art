@@ -55,6 +55,11 @@ export function AccountPage({
             >
               Your collection
             </Link>
+            {me.canTrade && (
+              <Link to="/collection/bids" className={link}>
+                Your bids
+              </Link>
+            )}
             <Link to="/collection/details" className={link}>
               Your details
             </Link>

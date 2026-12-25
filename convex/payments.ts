@@ -4,9 +4,11 @@ import type { Id } from './_generated/dataModel'
 import { internal } from './_generated/api'
 import type { ActionCtx } from './_generated/server'
 import { action, env, httpAction, internalAction } from './_generated/server'
+import { recordCard } from './cards'
 import {
   CHECKOUT_MS,
   CURRENCY,
+  idOf,
   pageAddress,
   stripe,
   stripeProblem,
@@ -14,55 +16,139 @@ import {
 
 /** Everything that moves money, all of it through Stripe. */
 
+interface Payable {
+  orderId: Id<'orders'>
+  title: string
+  artist: string
+  email: string
+  amountCents: number
+}
+
+/** Make Stripe's payment page for an order, and remember it. */
+async function openPaymentPage(ctx: ActionCtx, order: Payable, key: string) {
+  const { orderId, title, artist, email, amountCents } = order
+  const orderPage = pageAddress(`/orders/${orderId}`)
+  const session = await stripe().checkout.sessions.create(
+    {
+      mode: 'payment',
+      client_reference_id: orderId,
+      customer_email: email,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: CURRENCY,
+            unit_amount: amountCents,
+            product_data: { name: title, description: `By ${artist}` },
+          },
+        },
+      ],
+      // Cards settle on the spot, so a paid session really is paid.
+      allowed_payment_method_types: ['card'],
+      adaptive_pricing: { enabled: false },
+      shipping_address_collection: { allowed_countries: ['AU'] },
+      payment_intent_data: {
+        transfer_group: orderId,
+        metadata: { orderId },
+      },
+      expires_at: Math.floor((Date.now() + CHECKOUT_MS) / 1000),
+      success_url: `${orderPage}?paid=true`,
+      cancel_url: orderPage,
+    },
+    { idempotencyKey: key },
+  )
+  if (!session.url) throw new Error('Stripe gave no payment page.')
+  await ctx.runMutation(internal.orders.saveCheckout, {
+    orderId,
+    checkout: { id: session.id, url: session.url },
+  })
+  return session.url
+}
+
 /** Hold an artwork and open Stripe's payment page for it. */
 export const checkout = action({
   args: { slug: v.string() },
   returns: v.string(),
   handler: async (ctx, args): Promise<string> => {
-    const { orderId, title, artist, email, amountCents } =
-      await ctx.runMutation(internal.orders.hold, args)
+    const order = await ctx.runMutation(internal.orders.hold, args)
+    const { orderId } = order
     try {
-      const orderPage = pageAddress(`/orders/${orderId}`)
-      const session = await stripe().checkout.sessions.create(
-        {
-          mode: 'payment',
-          client_reference_id: orderId,
-          customer_email: email,
-          line_items: [
-            {
-              quantity: 1,
-              price_data: {
-                currency: CURRENCY,
-                unit_amount: amountCents,
-                product_data: { name: title, description: `By ${artist}` },
-              },
-            },
-          ],
-          // Cards settle on the spot, so a paid session really is paid.
-          allowed_payment_method_types: ['card'],
-          adaptive_pricing: { enabled: false },
-          shipping_address_collection: { allowed_countries: ['AU'] },
-          payment_intent_data: {
-            transfer_group: orderId,
-            metadata: { orderId },
-          },
-          expires_at: Math.floor((Date.now() + CHECKOUT_MS) / 1000),
-          success_url: `${orderPage}?paid=true`,
-          cancel_url: orderPage,
-        },
-        { idempotencyKey: `checkout_${orderId}` },
-      )
-      if (!session.url) throw new Error('Stripe gave no payment page.')
-      await ctx.runMutation(internal.orders.saveCheckout, {
-        orderId,
-        checkout: { id: session.id, url: session.url },
-      })
-      return session.url
+      return await openPaymentPage(ctx, order, `checkout_${orderId}`)
     } catch (error) {
       await ctx.runMutation(internal.orders.release, {
         orderId,
         status: 'cancelled',
       })
+      return stripeProblem(error)
+    }
+  },
+})
+
+/** Charge the card a winner saved before they bid. Safe to ask for twice. */
+export const chargeWinner = internalAction({
+  args: { orderId: v.id('orders') },
+  returns: v.null(),
+  handler: async (ctx, { orderId }): Promise<null> => {
+    const win = await ctx.runQuery(internal.orders.winToCharge, { orderId })
+    if (!win) return null
+    const { customer, card, title, amountCents } = win
+    try {
+      if (!customer || !card) throw new NoCard()
+      const payment = await stripe().paymentIntents.create(
+        {
+          amount: amountCents,
+          currency: CURRENCY,
+          customer,
+          payment_method: card,
+          allowed_payment_method_types: ['card'],
+          off_session: true,
+          confirm: true,
+          description: title,
+          transfer_group: orderId,
+          metadata: { orderId },
+        },
+        { idempotencyKey: `win_${orderId}` },
+      )
+      if (payment.status !== 'succeeded') throw new NoCard()
+      await ctx.runMutation(internal.orders.markPaid, {
+        orderId,
+        paymentReference: payment.id,
+        amountCents: payment.amount,
+      })
+    } catch (error) {
+      // Anything else could be Stripe having a moment, so it's tried again.
+      const refused =
+        error instanceof NoCard ||
+        error instanceof Stripe.errors.StripeCardError ||
+        error instanceof Stripe.errors.StripeInvalidRequestError
+      if (!refused) throw error
+      await ctx.runMutation(internal.orders.markChargeFailed, { orderId })
+    }
+    return null
+  },
+})
+
+class NoCard extends Error {}
+
+/** A payment page for a winner whose card was refused. */
+export const payForWin = action({
+  args: { orderId: v.id('orders') },
+  returns: v.string(),
+  handler: async (ctx, args): Promise<string> => {
+    const win = await ctx.runQuery(internal.orders.ownWin, args)
+    try {
+      // Only ever one page at a time, so nobody can pay twice.
+      if (win.checkoutId) {
+        const last = await stripe().checkout.sessions.retrieve(win.checkoutId)
+        if (last.status === 'open' && last.url) return last.url
+        if (last.status === 'complete') {
+          await recordPayment(ctx, last)
+          throw new ConvexError('Your payment has already gone through.')
+        }
+      }
+      const key = `checkout_${win.orderId}_after_${win.checkoutId ?? 'none'}`
+      return await openPaymentPage(ctx, win, key)
+    } catch (error) {
       return stripeProblem(error)
     }
   },
@@ -76,10 +162,11 @@ export const cancel = action({
   args: { orderId: v.id('orders') },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
-    const { orderId, checkoutId } = await ctx.runQuery(
+    const { orderId, checkoutId, won } = await ctx.runQuery(
       internal.orders.ownCheckout,
       args,
     )
+    if (won) throw new ConvexError('A winning bid can’t be taken back.')
     if (checkoutId) {
       const sessions = stripe().checkout.sessions
       const session = await sessions
@@ -144,10 +231,6 @@ async function recordPayment(ctx: ActionCtx, session: Stripe.Checkout.Session) {
   })
 }
 
-/** Stripe gives either an id or the whole thing, depending on what was asked. */
-const idOf = (thing: string | { id: string } | null) =>
-  typeof thing === 'string' ? thing : (thing?.id ?? null)
-
 /**
  * Stripe's messages about payments, at <CONVEX_SITE_URL>/stripe/webhook. A
  * failure here answers with an error, and Stripe sends the message again.
@@ -171,7 +254,11 @@ export const webhook = httpAction(async (ctx, request) => {
 
   switch (event.type) {
     case 'checkout.session.completed':
-      await recordPayment(ctx, event.data.object)
+      if (event.data.object.mode === 'setup') {
+        await recordCard(ctx, event.data.object.id)
+      } else {
+        await recordPayment(ctx, event.data.object)
+      }
       break
     case 'charge.refunded': {
       const paymentReference = idOf(event.data.object.payment_intent)

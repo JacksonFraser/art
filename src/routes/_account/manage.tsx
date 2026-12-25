@@ -213,6 +213,7 @@ function ArtistRow({ artist }: { artist: Artist }) {
 
 function WorkTile({ artwork }: { artwork: Artist['artworks'][number] }) {
   const setHidden = useMutation(api.moderation.setWorkHidden)
+  const stopAuction = useMutation(api.moderation.stopAuction)
   const remove = useMutation(api.moderation.removeWork)
   const { busy, problem, submit } = useSubmit()
   const { id, hidden } = artwork
@@ -241,6 +242,15 @@ function WorkTile({ artwork }: { artwork: Artist['artworks'][number] }) {
         >
           {hidden ? 'Show again' : 'Hide'}
         </button>
+        {artwork.availability === 'auction' && (
+          <ConfirmButton
+            label="Stop the auction"
+            question="Every bid is dropped, and nobody is charged."
+            confirm="Stop it"
+            disabled={busy}
+            onConfirm={() => submit(() => stopAuction({ artworkId: id }))}
+          />
+        )}
         <ConfirmButton
           label="Remove"
           question="Delete it for good?"

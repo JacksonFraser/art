@@ -1,4 +1,6 @@
+import type { NamedTableInfo, Query } from 'convex/server'
 import { v } from 'convex/values'
+import type { DataModel } from './_generated/dataModel'
 import { query } from './_generated/server'
 import { artworkCard, toCard, toCards } from './model'
 import { medium } from './schema'
@@ -10,41 +12,54 @@ const MAX_PAGE = 200
 export const list = query({
   args: {
     medium: v.optional(medium),
-    availableOnly: v.optional(v.boolean()),
+    /** `forSale` takes in auctions too. */
+    only: v.optional(v.union(v.literal('forSale'), v.literal('auctions'))),
     limit: v.number(),
   },
   returns: v.object({ artworks: v.array(artworkCard), hasMore: v.boolean() }),
-  handler: async (ctx, args) => {
+  handler: async (ctx, { medium, only, ...args }) => {
     const limit = Math.min(Math.max(Math.floor(args.limit), 1), MAX_PAGE)
-    const table = ctx.db.query('artworks')
-    const { medium, availableOnly } = args
+    // One extra row says whether there is another page.
+    const newest = (matching: ArtworkQuery) =>
+      matching.order('desc').take(limit + 1)
+    const table = () => ctx.db.query('artworks')
+    const standing = (availability: 'available' | 'auction') =>
+      newest(
+        medium
+          ? table().withIndex('by_medium_and_availability', (q) =>
+              q
+                .eq('onShow', true)
+                .eq('medium', medium)
+                .eq('availability', availability),
+            )
+          : table().withIndex('by_availability', (q) =>
+              q.eq('onShow', true).eq('availability', availability),
+            ),
+      )
 
-    const matching =
-      medium && availableOnly
-        ? table.withIndex('by_medium_and_availability', (q) =>
-            q
-              .eq('onShow', true)
-              .eq('medium', medium)
-              .eq('availability', 'available'),
-          )
-        : medium
-          ? table.withIndex('by_medium', (q) =>
+    let rows
+    if (only === 'auctions') {
+      rows = await standing('auction')
+    } else if (only === 'forSale') {
+      const both = [await standing('available'), await standing('auction')]
+      rows = both.flat().sort((a, b) => b.addedAt - a.addedAt)
+    } else {
+      rows = await newest(
+        medium
+          ? table().withIndex('by_medium', (q) =>
               q.eq('onShow', true).eq('medium', medium),
             )
-          : availableOnly
-            ? table.withIndex('by_availability', (q) =>
-                q.eq('onShow', true).eq('availability', 'available'),
-              )
-            : table.withIndex('by_on_show', (q) => q.eq('onShow', true))
-
-    // One extra row says whether there is another page.
-    const rows = await matching.order('desc').take(limit + 1)
+          : table().withIndex('by_on_show', (q) => q.eq('onShow', true)),
+      )
+    }
     return {
       artworks: await toCards(ctx, rows.slice(0, limit)),
       hasMore: rows.length > limit && limit < MAX_PAGE,
     }
   },
 })
+
+type ArtworkQuery = Query<NamedTableInfo<DataModel, 'artworks'>>
 
 export const bySlug = query({
   args: { slug: v.string() },

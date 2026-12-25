@@ -66,7 +66,7 @@ export const hold = internalMutation({
       throw new ConvexError('Someone got there first. This one isn’t for sale now.')
     }
 
-    const artist = await ctx.db.get(artwork.artistId)
+    const artist = await ctx.db.get('artists', artwork.artistId)
     if (artist?.userId === patron.userId) {
       throw new ConvexError('This one is your own work.')
     }
@@ -100,7 +100,7 @@ export const hold = internalMutation({
       status: 'awaitingPayment',
       holdEndsAt,
     })
-    await ctx.db.patch(artwork._id, { availability: 'reserved' })
+    await ctx.db.patch('artworks', artwork._id, { availability: 'reserved' })
     await ctx.scheduler.runAt(holdEndsAt, internal.orders.release, {
       orderId,
       status: 'expired',
@@ -122,7 +122,7 @@ export const saveCheckout = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, { orderId, checkout }) => {
-    await ctx.db.patch(orderId, { checkout })
+    await ctx.db.patch('orders', orderId, { checkout })
     return null
   },
 })
@@ -135,17 +135,17 @@ export const release = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, { orderId, status }) => {
-    const order = await ctx.db.get(orderId)
+    const order = await ctx.db.get('orders', orderId)
     if (order?.status !== 'awaitingPayment') return null
-    await ctx.db.patch(orderId, { status })
-    const artwork = await ctx.db.get(order.artworkId)
+    await ctx.db.patch('orders', orderId, { status })
+    const artwork = await ctx.db.get('artworks', order.artworkId)
     if (artwork) {
-      await ctx.db.patch(artwork._id, {
+      await ctx.db.patch('artworks', artwork._id, {
         availability: restingAvailability(artwork.priceCents),
       })
     }
     if (order.auctionId) {
-      await ctx.db.patch(order.auctionId, { status: 'unpaid' })
+      await ctx.db.patch('auctions', order.auctionId, { status: 'unpaid' })
     }
     return null
   },
@@ -156,7 +156,7 @@ async function ownOrder(ctx: QueryCtx, orderId: string) {
   const user = await currentUser(ctx)
   const patron = user && (await patronOf(ctx, user._id))
   const id = patron && ctx.db.normalizeId('orders', orderId)
-  const order = id && (await ctx.db.get(id))
+  const order = id && (await ctx.db.get('orders', id))
   return order && order.patronId === patron._id ? order : null
 }
 
@@ -184,8 +184,8 @@ export const ownWin = internalQuery({
       throw new ConvexError('There’s nothing to pay on this order.')
     }
     const [artwork, artist] = await Promise.all([
-      ctx.db.get(order.artworkId),
-      ctx.db.get(order.artistId),
+      ctx.db.get('artworks', order.artworkId),
+      ctx.db.get('artists', order.artistId),
     ])
     return {
       orderId,
@@ -211,7 +211,7 @@ export const winToCharge = internalQuery({
     }),
   ),
   handler: async (ctx, { orderId }) => {
-    const order = await ctx.db.get(orderId)
+    const order = await ctx.db.get('orders', orderId)
     if (
       !order?.auctionId ||
       order.status !== 'awaitingPayment' ||
@@ -220,8 +220,8 @@ export const winToCharge = internalQuery({
       return null
     }
     const [patron, artwork] = await Promise.all([
-      ctx.db.get(order.patronId),
-      ctx.db.get(order.artworkId),
+      ctx.db.get('patrons', order.patronId),
+      ctx.db.get('artworks', order.artworkId),
     ])
     return {
       title: artwork?.title ?? 'An artwork',
@@ -236,7 +236,7 @@ export const markChargeFailed = internalMutation({
   args: { orderId: v.id('orders') },
   returns: v.null(),
   handler: async (ctx, { orderId }) => {
-    await ctx.db.patch(orderId, { chargeFailedAt: Date.now() })
+    await ctx.db.patch('orders', orderId, { chargeFailedAt: Date.now() })
     return null
   },
 })
@@ -298,8 +298,8 @@ export const get = query({
     const order = await ownOrder(ctx, args.orderId)
     if (!order) return null
     const [artwork, artist] = await Promise.all([
-      ctx.db.get(order.artworkId),
-      ctx.db.get(order.artistId),
+      ctx.db.get('artworks', order.artworkId),
+      ctx.db.get('artists', order.artistId),
     ])
     return {
       id: order._id,
@@ -339,26 +339,26 @@ export const markPaid = internalMutation({
   returns: v.null(),
   handler: async (ctx, { paymentReference, amountCents, ...args }) => {
     const id = ctx.db.normalizeId('orders', args.orderId)
-    const order = id && (await ctx.db.get(id))
+    const order = id && (await ctx.db.get('orders', id))
     // Already recorded, or nothing to do with the gallery.
     if (!order || order.paymentReference) return null
     if (amountCents !== order.amountCents) {
       throw new Error(`Order ${order._id} was paid with the wrong amount.`)
     }
 
-    const artwork = await ctx.db.get(order.artworkId)
+    const artwork = await ctx.db.get('artworks', order.artworkId)
     const stillTheirs =
       order.status === 'awaitingPayment' ||
       (artwork?.availability === 'available' && artwork.onShow)
 
-    await ctx.db.patch(order._id, {
+    await ctx.db.patch('orders', order._id, {
       status: stillTheirs ? 'paid' : 'refundDue',
       paymentReference,
       deliverTo: args.deliverTo ?? order.deliverTo,
       paidAt: stillTheirs ? Date.now() : undefined,
     })
     if (stillTheirs) {
-      await ctx.db.patch(order.artworkId, { availability: 'sold' })
+      await ctx.db.patch('artworks', order.artworkId, { availability: 'sold' })
     } else {
       await ctx.scheduler.runAfter(0, internal.payments.refund, {
         orderId: order._id,
@@ -381,7 +381,7 @@ export const confirmArrival = mutation({
 export async function arrive(ctx: MutationCtx, order: Order) {
   if (order.status === 'arrived') return
   if (order.status !== 'sent') throw new ConvexError('It hasn’t been sent yet.')
-  await ctx.db.patch(order._id, {
+  await ctx.db.patch('orders', order._id, {
     status: 'arrived',
     problem: undefined,
     arrivedAt: Date.now(),
@@ -401,7 +401,7 @@ export const reportProblem = mutation({
       throw new ConvexError('This order is already settled.')
     }
     const problem = text('What’s wrong', args.problem, 1000)
-    await ctx.db.patch(order._id, { problem })
+    await ctx.db.patch('orders', order._id, { problem })
     return null
   },
 })
@@ -418,7 +418,7 @@ export async function giveBack(ctx: MutationCtx, order: Order) {
   if (order.disputed) {
     throw new ConvexError('The patron’s bank is already deciding this one.')
   }
-  await ctx.db.patch(order._id, { status: 'refundDue' })
+  await ctx.db.patch('orders', order._id, { status: 'refundDue' })
   await takeOffSale(ctx, order.artworkId)
   await ctx.scheduler.runAfter(0, internal.payments.refund, {
     orderId: order._id,
@@ -426,9 +426,9 @@ export async function giveBack(ctx: MutationCtx, order: Order) {
 }
 
 async function takeOffSale(ctx: MutationCtx, artworkId: Id<'artworks'>) {
-  const artwork = await ctx.db.get(artworkId)
+  const artwork = await ctx.db.get('artworks', artworkId)
   if (artwork?.availability !== 'sold') return
-  await ctx.db.patch(artworkId, {
+  await ctx.db.patch('artworks', artworkId, {
     availability: 'notForSale',
     priceCents: undefined,
   })
@@ -449,7 +449,7 @@ export const markRefunded = internalMutation({
     if (!order || order.status === 'refunded') return null
     // A refund that was due has already dealt with the artwork.
     if (order.status !== 'refundDue') await takeOffSale(ctx, order.artworkId)
-    await ctx.db.patch(order._id, { status: 'refunded', disputed: undefined })
+    await ctx.db.patch('orders', order._id, { status: 'refunded', disputed: undefined })
     return null
   },
 })
@@ -459,7 +459,7 @@ export const setDisputed = internalMutation({
   returns: v.null(),
   handler: async (ctx, { paymentReference, disputed }) => {
     const order = await byPayment(ctx, paymentReference)
-    if (order) await ctx.db.patch(order._id, { disputed: disputed || undefined })
+    if (order) await ctx.db.patch('orders', order._id, { disputed: disputed || undefined })
     return null
   },
 })
@@ -479,9 +479,9 @@ export const payoutDue = internalQuery({
     }),
   ),
   handler: async (ctx, { orderId }) => {
-    const order = await ctx.db.get(orderId)
+    const order = await ctx.db.get('orders', orderId)
     if (!order?.paymentReference || !canPayOut(order)) return null
-    const artist = await ctx.db.get(order.artistId)
+    const artist = await ctx.db.get('artists', order.artistId)
     if (!artist?.stripeAccountId) return null
     return {
       paymentReference: order.paymentReference,
@@ -495,7 +495,7 @@ export const markPaidOut = internalMutation({
   args: { orderId: v.id('orders'), payoutReference: v.string() },
   returns: v.null(),
   handler: async (ctx, { orderId, payoutReference }) => {
-    await ctx.db.patch(orderId, { payoutReference, paidOutAt: Date.now() })
+    await ctx.db.patch('orders', orderId, { payoutReference, paidOutAt: Date.now() })
     return null
   },
 })
@@ -504,7 +504,7 @@ export const refundOwed = internalQuery({
   args: { orderId: v.id('orders') },
   returns: v.union(v.null(), v.string()),
   handler: async (ctx, { orderId }) => {
-    const order = await ctx.db.get(orderId)
+    const order = await ctx.db.get('orders', orderId)
     return (order?.status === 'refundDue' && order.paymentReference) || null
   },
 })

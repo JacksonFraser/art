@@ -63,7 +63,7 @@ export const start = mutation({
   returns: v.null(),
   handler: async (ctx, { artworkId, startCents, reserveCents, endsAt }) => {
     const artwork = await requireOwnWork(ctx, artworkId)
-    const artist = await ctx.db.get(artwork.artistId)
+    const artist = await ctx.db.get('artists', artwork.artistId)
     if (!buyingOpen()) throw new ConvexError('Auctions aren’t open yet.')
     if (!artist?.payoutsReady) {
       throw new ConvexError('Set up how you get paid first.')
@@ -101,7 +101,7 @@ export const start = mutation({
       endsAt,
       bidCount: 0,
     })
-    await ctx.db.patch(artworkId, { availability: 'auction' })
+    await ctx.db.patch('artworks', artworkId, { availability: 'auction' })
     await ctx.scheduler.runAt(endsAt, internal.auctions.close, { auctionId })
     return null
   },
@@ -129,7 +129,7 @@ export const bid = mutation({
     if (!auction || Date.now() >= auction.endsAt) {
       throw new ConvexError('This auction has ended.')
     }
-    const artist = await ctx.db.get(auction.artistId)
+    const artist = await ctx.db.get('artists', auction.artistId)
     if (artist?.userId === patron.userId) {
       throw new ConvexError('This one is your own work.')
     }
@@ -153,7 +153,7 @@ export const bid = mutation({
     })
     // `close` looks at the time again, so the end can move without telling it.
     const late = auction.endsAt - Date.now() < LAST_MINUTES_MS
-    await ctx.db.patch(auction._id, {
+    await ctx.db.patch('auctions', auction._id, {
       top: { patronId: patron._id, amountCents },
       bidCount: auction.bidCount + 1,
       endsAt: late ? auction.endsAt + LAST_MINUTES_MS : auction.endsAt,
@@ -167,7 +167,7 @@ export const close = internalMutation({
   args: { auctionId: v.id('auctions') },
   returns: v.null(),
   handler: async (ctx, { auctionId }) => {
-    const auction = await ctx.db.get(auctionId)
+    const auction = await ctx.db.get('auctions', auctionId)
     if (auction?.status !== 'running') return null
     if (Date.now() < auction.endsAt) {
       await ctx.scheduler.runAt(auction.endsAt, internal.auctions.close, {
@@ -178,8 +178,8 @@ export const close = internalMutation({
 
     const { top } = auction
     const [artwork, patron] = await Promise.all([
-      ctx.db.get(auction.artworkId),
-      top && ctx.db.get(top.patronId),
+      ctx.db.get('artworks', auction.artworkId),
+      top && ctx.db.get('patrons', top.patronId),
     ])
     if (!artwork) return null
     // Nobody pays for work the gallery has taken down.
@@ -203,8 +203,8 @@ export const close = internalMutation({
       status: 'awaitingPayment',
       holdEndsAt,
     })
-    await ctx.db.patch(auctionId, { status: 'won' })
-    await ctx.db.patch(artwork._id, { availability: 'reserved' })
+    await ctx.db.patch('auctions', auctionId, { status: 'won' })
+    await ctx.db.patch('artworks', artwork._id, { availability: 'reserved' })
     await ctx.scheduler.runAfter(0, internal.payments.chargeWinner, { orderId })
     await ctx.scheduler.runAt(holdEndsAt, internal.orders.release, {
       orderId,
@@ -220,10 +220,10 @@ export async function end(
   auction: Auction,
   status: 'unsold' | 'stopped',
 ) {
-  await ctx.db.patch(auction._id, { status })
-  const artwork = await ctx.db.get(auction.artworkId)
+  await ctx.db.patch('auctions', auction._id, { status })
+  const artwork = await ctx.db.get('artworks', auction.artworkId)
   if (artwork) {
-    await ctx.db.patch(artwork._id, {
+    await ctx.db.patch('artworks', artwork._id, {
       availability: restingAvailability(artwork.priceCents),
     })
   }
@@ -350,9 +350,9 @@ export const mine = query({
     }
     const auctions = await Promise.all(
       [...highest].map(async ([id, bidCents]) => {
-        const auction = await ctx.db.get(id)
+        const auction = await ctx.db.get('auctions', id)
         if (!auction?.top) return null
-        const artwork = await ctx.db.get(auction.artworkId)
+        const artwork = await ctx.db.get('artworks', auction.artworkId)
         return {
           id,
           status: auction.status,

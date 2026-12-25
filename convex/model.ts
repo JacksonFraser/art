@@ -1,3 +1,4 @@
+import type { PaginationOptions } from 'convex/server'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
@@ -48,7 +49,7 @@ export async function runningAuction(ctx: QueryCtx, artwork: Doc<'artworks'>) {
 
 export async function toCard(ctx: QueryCtx, artwork: Doc<'artworks'>) {
   const [artist, url, auction] = await Promise.all([
-    ctx.db.get(artwork.artistId),
+    ctx.db.get('artists', artwork.artistId),
     ctx.storage.getUrl(artwork.image.storageId),
     runningAuction(ctx, artwork),
   ])
@@ -82,6 +83,15 @@ export async function toCards(ctx: QueryCtx, artworks: Doc<'artworks'>[]) {
   return cards.filter((card) => card !== null)
 }
 
+/**
+ * The page somebody asked for, but never more of it than one query can read.
+ * They get the rest by asking for the next page.
+ */
+export const atMost = (most: number, asked: PaginationOptions) => ({
+  ...asked,
+  numItems: Math.min(asked.numItems, most),
+})
+
 /** An artist's whole shelf fits in one transaction. */
 export const MAX_ARTWORKS = 200
 
@@ -97,17 +107,17 @@ export const artworksBy = (ctx: QueryCtx, artistId: Id<'artists'>) =>
  * that adds, removes, hides or publishes, so no caller has to remember the rule.
  */
 export async function syncVisibility(ctx: MutationCtx, artistId: Id<'artists'>) {
-  const artist = await ctx.db.get(artistId)
+  const artist = await ctx.db.get('artists', artistId)
   if (!artist) return
 
   let anyOnShow = false
   for (const artwork of await artworksBy(ctx, artistId)) {
     const onShow = artwork.published && !artwork.hidden && !artist.hidden
     anyOnShow ||= onShow
-    if (artwork.onShow !== onShow) await ctx.db.patch(artwork._id, { onShow })
+    if (artwork.onShow !== onShow) await ctx.db.patch('artworks', artwork._id, { onShow })
   }
   if (artist.onShow !== anyOnShow) {
-    await ctx.db.patch(artistId, { onShow: anyOnShow })
+    await ctx.db.patch('artists', artistId, { onShow: anyOnShow })
   }
 }
 

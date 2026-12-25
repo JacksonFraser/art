@@ -8,6 +8,7 @@ import {
   buy,
   find,
   openForBusiness,
+  pageOf,
   patron,
   seeded,
   signIn,
@@ -393,12 +394,13 @@ test('the card can’t be removed while its owner is the highest bidder', async 
 test('auctions count as for sale, and can be found on their own', async () => {
   const { t } = await withAuction()
   const titles = async (only: 'forSale' | 'auctions', medium?: 'painting' | 'glass') =>
-    (await t.query(api.artworks.list, { only, medium, limit: 100 })).artworks.map(
+    (await t.query(api.artworks.list, { only, medium, ...pageOf() })).page.map(
       (a) => a.title,
     )
   expect(await titles('auctions')).toEqual(['Low Tide'])
   expect(await titles('auctions', 'glass')).toEqual([])
-  expect(await titles('forSale')).toContain('Low Tide')
+  // Whatever has a price comes first, then what's being bid on.
+  expect((await titles('forSale')).at(-1)).toBe('Low Tide')
   expect(await titles('forSale')).toHaveLength(8)
 })
 

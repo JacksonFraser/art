@@ -52,7 +52,7 @@ export const mine = query({
         order.status === 'paid' ||
         order.status === 'sent' ||
         order.status === 'arrived'
-      const artwork = await ctx.db.get(order.artworkId)
+      const artwork = await ctx.db.get('artworks', order.artworkId)
       sales.push({
         id: order._id,
         status: order.status,
@@ -78,7 +78,7 @@ export const mine = query({
 
 async function requireUnsent(ctx: MutationCtx, orderId: Id<'orders'>) {
   const artist = await requireArtist(ctx)
-  const order = await ctx.db.get(orderId)
+  const order = await ctx.db.get('orders', orderId)
   // Someone else's sale looks the same as one that doesn't exist.
   if (order?.artistId !== artist._id) {
     throw new ConvexError('That sale isn’t yours.')
@@ -99,7 +99,7 @@ export const markSent = mutation({
         'The buyer’s bank has questioned this payment, so don’t send it yet.',
       )
     }
-    await ctx.db.patch(orderId, {
+    await ctx.db.patch('orders', orderId, {
       status: 'sent',
       sentAt: Date.now(),
       tracking: tracking?.trim()

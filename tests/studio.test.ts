@@ -1,7 +1,8 @@
+import type { FunctionReturnType } from 'convex/server'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { artist as join, empty, find, seeded, signIn } from './helpers'
+import { artist as join, empty, find, pageOf, seeded, signIn } from './helpers'
 import type { Gallery } from './helpers'
 
 const work = {
@@ -38,7 +39,7 @@ async function withWork() {
 }
 
 const titles = async (t: Gallery) =>
-  (await t.query(api.artworks.list, { limit: 100 })).artworks.map(
+  (await t.query(api.artworks.list, pageOf())).page.map(
     (a) => a.title,
   )
 
@@ -51,7 +52,7 @@ test('anyone can join, add work and see it on show', async () => {
   const page = await t.query(api.artworks.bySlug, LOW_TIDE)
   expect(page!.artwork.artist).toEqual({ name: 'Mia Okoro', slug: 'mia-okoro' })
   expect(page!.artwork.image.alt).toBe('Low Tide')
-  expect(await t.query(api.artists.list)).toHaveLength(1)
+  expect((await t.query(api.artists.list, pageOf())).page).toHaveLength(1)
 })
 
 test('nothing in the studio works without signing in', async () => {
@@ -98,7 +99,7 @@ test('a draft shows to its artist and to nobody else', async () => {
   })
   expect(await titles(t)).toEqual([])
   expect(await t.query(api.artworks.bySlug, LOW_TIDE)).toBeNull()
-  expect(await t.query(api.artists.list)).toEqual([])
+  expect((await t.query(api.artists.list, pageOf())).page).toEqual([])
   expect(await mia.query(api.studio.myWork)).toHaveLength(1)
 })
 
@@ -154,7 +155,7 @@ test('only the gallery’s own verified addresses get the controls', async () =>
   const { t, mia, id } = await withWork()
   const impostor = await signIn(t, 'boss@example.com', false)
   for (const visitor of [t, mia, impostor]) {
-    await expect(visitor.query(api.moderation.everyone)).rejects.toThrow()
+    await expect(visitor.query(api.moderation.everyone, pageOf())).rejects.toThrow()
     await expect(
       visitor.mutation(api.moderation.setWorkHidden, { id, hidden: true }),
     ).rejects.toThrow()
@@ -164,9 +165,35 @@ test('only the gallery’s own verified addresses get the controls', async () =>
   }
   const boss = await signIn(t, 'boss@example.com')
   expect((await boss.query(api.account.me))!.isAdmin).toBe(true)
-  expect(await boss.query(api.moderation.everyone)).toMatchObject([
+  expect((await boss.query(api.moderation.everyone, pageOf())).page).toMatchObject([
     { email: 'mia@example.com' },
   ])
+})
+
+test('the gallery can get to every artist', async () => {
+  const t = empty()
+  const boss = await signIn(t, 'boss@example.com')
+  await t.run(async (ctx) => {
+    for (let i = 0; i < 60; i++) {
+      await ctx.db.insert('artists', {
+        name: `Artist ${i}`,
+        slug: `artist-${i}`,
+        bio: 'Paints.',
+        hidden: false,
+        onShow: false,
+      })
+    }
+  })
+  const names = new Set<string>()
+  let cursor: string | null = null
+  for (let i = 0; i < 6; i++) {
+    const next: FunctionReturnType<typeof api.moderation.everyone> =
+      await boss.query(api.moderation.everyone, pageOf(50, cursor))
+    expect(next.page).toHaveLength(10)
+    for (const { name } of next.page) names.add(name)
+    cursor = next.continueCursor
+  }
+  expect(names.size).toBe(60)
 })
 
 test('hidden work stays hidden whatever the artist does', async () => {
@@ -182,7 +209,7 @@ test('hidden work stays hidden whatever the artist does', async () => {
 test('hiding an artist takes everything of theirs down until it is undone', async () => {
   const { t, mia } = await withWork()
   const boss = await signIn(t, 'boss@example.com')
-  const { id } = (await boss.query(api.moderation.everyone))[0]!
+  const { id } = (await boss.query(api.moderation.everyone, pageOf())).page[0]!
   await boss.mutation(api.moderation.setArtistHidden, { id, hidden: true })
 
   expect(await titles(t)).toEqual([])
@@ -205,7 +232,10 @@ test('hiding an artist takes everything of theirs down until it is undone', asyn
 test('removing an artist removes their work, unless some is sold', async () => {
   const t = await seeded()
   const boss = await signIn(t, 'boss@example.com')
-  const everyone = await boss.query(api.moderation.everyone)
+  const { page: everyone } = await boss.query(
+    api.moderation.everyone,
+    pageOf(),
+  )
   const called = (name: string) => everyone.find((a) => a.name === name)!.id
 
   await expect(

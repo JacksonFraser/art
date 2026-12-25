@@ -139,7 +139,7 @@ export const getReady = internalMutation({
     if (!/^\d{4}$/.test(postcode)) {
       throw new ConvexError('Enter an Australian postcode, such as 2480.')
     }
-    await ctx.db.patch(patron._id, {
+    await ctx.db.patch('patrons', patron._id, {
       agreedAt: Date.now(),
       deliverTo: {
         name: text('The name', to.name, 120),
@@ -163,7 +163,7 @@ export const saveCheckout = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, { patronId, ...details }) => {
-    await ctx.db.patch(patronId, details)
+    await ctx.db.patch('patrons', patronId, details)
     return null
   },
 })
@@ -179,13 +179,13 @@ export const saveCard = internalMutation({
   returns: v.null(),
   handler: async (ctx, { checkoutId, stripeCustomerId, card, ...args }) => {
     const id = ctx.db.normalizeId('patrons', args.patronId)
-    const patron = id && (await ctx.db.get(id))
+    const patron = id && (await ctx.db.get('patrons', id))
     // An older page's message can't bring back a card they've replaced.
     if (
       patron?.cardCheckoutId === checkoutId &&
       patron.stripeCustomerId === stripeCustomerId
     ) {
-      await ctx.db.patch(patron._id, { card })
+      await ctx.db.patch('patrons', patron._id, { card })
     }
     return null
   },
@@ -215,7 +215,7 @@ export const forget = internalMutation({
       )
     }
     // Forgetting the page as well stops a late message bringing the card back.
-    await ctx.db.patch(patron._id, { card: undefined, cardCheckoutId: undefined })
+    await ctx.db.patch('patrons', patron._id, { card: undefined, cardCheckoutId: undefined })
     return { cardId: patron.card?.id }
   },
 })

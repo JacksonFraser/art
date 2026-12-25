@@ -4,9 +4,10 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArtworkGrid } from '#/components/ArtworkGrid'
 import { ArtworkImage } from '#/components/ArtworkImage'
 import { SaleStatus } from '#/components/SaleStatus'
+import { startOf } from '#/lib/pages'
 import { api } from '#convex/_generated/api'
 
-const latest = convexQuery(api.artworks.list, { limit: 7 })
+const latest = convexQuery(api.artworks.list, startOf(7))
 
 export const Route = createFileRoute('/')({
   loader: ({ context }) => context.queryClient.ensureQueryData(latest),
@@ -15,7 +16,7 @@ export const Route = createFileRoute('/')({
 
 function Home() {
   const { data } = useSuspenseQuery(latest)
-  const [lead, ...rest] = data.artworks
+  const [lead, ...rest] = data.page
 
   return (
     <main className="page">

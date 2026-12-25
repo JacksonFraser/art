@@ -3,7 +3,7 @@ import type { FunctionReturnType } from 'convex/server'
 
 export type Artwork = FunctionReturnType<
   typeof api.artworks.list
->['artworks'][number]
+>['page'][number]
 export type Medium = Artwork['medium']
 export type Availability = Artwork['availability']
 

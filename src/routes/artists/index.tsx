@@ -1,24 +1,26 @@
 import { convexQuery } from '@convex-dev/react-query'
-import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArtworkImage } from '#/components/ArtworkImage'
+import { ShowMore } from '#/components/ShowMore'
 import { pageTitle } from '#/lib/gallery'
+import { startOf, usePages } from '#/lib/pages'
 import { api } from '#convex/_generated/api'
 
-const artists = convexQuery(api.artists.list, {})
+const PAGE = 20
+const first = convexQuery(api.artists.list, startOf(PAGE))
 
 export const Route = createFileRoute('/artists/')({
-  loader: ({ context }) => context.queryClient.ensureQueryData(artists),
+  loader: ({ context }) => context.queryClient.ensureQueryData(first),
   head: () => ({ meta: [{ title: pageTitle('Artists') }] }),
   component: Artists,
 })
 
 function Artists() {
-  const { data } = useSuspenseQuery(artists)
+  const artists = usePages(api.artists.list, {}, PAGE)
   return (
     <main className="page pt-10 sm:pt-16">
       <h1 className="text-4xl leading-none sm:text-6xl">Artists</h1>
-      {data.length === 0 && (
+      {artists.items?.length === 0 && (
         <p className="py-10 text-lg">
           Nobody is on show yet.{' '}
           <Link to="/studio" className="text-link">
@@ -27,7 +29,7 @@ function Artists() {
         </p>
       )}
       <ul className="mt-10 sm:mt-16">
-        {data.map((artist) => (
+        {artists.items?.map((artist) => (
           <li
             key={artist.slug}
             className="grid gap-8 border-t border-hairline py-10 sm:py-14 lg:grid-cols-2 lg:gap-24"
@@ -65,6 +67,12 @@ function Artists() {
           </li>
         ))}
       </ul>
+      {artists.hasMore && (
+        <ShowMore
+          disabled={artists.isLoading}
+          onClick={() => artists.loadMore(PAGE)}
+        />
+      )}
     </main>
   )
 }

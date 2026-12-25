@@ -1,65 +1,52 @@
-import type { NamedTableInfo, Query } from 'convex/server'
+import { paginationOptsValidator, paginationResultValidator } from 'convex/server'
 import { v } from 'convex/values'
-import type { DataModel } from './_generated/dataModel'
 import { query } from './_generated/server'
-import { artworkCard, toCard, toCards } from './model'
+import { artworkCard, atMost, toCard, toCards } from './model'
 import { medium } from './schema'
 import { buyingOpen } from './stripe'
-
-const MAX_PAGE = 200
 
 /** Artworks on show, newest first. */
 export const list = query({
   args: {
     medium: v.optional(medium),
-    /** `forSale` takes in auctions too. */
+    /** `forSale` takes in auctions too, after everything with a price. */
     only: v.optional(v.union(v.literal('forSale'), v.literal('auctions'))),
-    limit: v.number(),
+    paginationOpts: paginationOptsValidator,
   },
-  returns: v.object({ artworks: v.array(artworkCard), hasMore: v.boolean() }),
-  handler: async (ctx, { medium, only, ...args }) => {
-    const limit = Math.min(Math.max(Math.floor(args.limit), 1), MAX_PAGE)
-    // One extra row says whether there is another page.
-    const newest = (matching: ArtworkQuery) =>
-      matching.order('desc').take(limit + 1)
-    const table = () => ctx.db.query('artworks')
-    const standing = (availability: 'available' | 'auction') =>
-      newest(
-        medium
-          ? table().withIndex('by_medium_and_availability', (q) =>
-              q
-                .eq('onShow', true)
-                .eq('medium', medium)
-                .eq('availability', availability),
-            )
-          : table().withIndex('by_availability', (q) =>
-              q.eq('onShow', true).eq('availability', availability),
-            ),
-      )
+  returns: paginationResultValidator(artworkCard),
+  handler: async (ctx, { medium, only, paginationOpts }) => {
+    const artworks = ctx.db.query('artworks')
+    // `auction` and `available` come next to each other in the index, so one
+    // range holds both.
+    const from = 'auction'
+    const to = only === 'auctions' ? 'auction' : 'available'
 
-    let rows
-    if (only === 'auctions') {
-      rows = await standing('auction')
-    } else if (only === 'forSale') {
-      const both = [await standing('available'), await standing('auction')]
-      rows = both.flat().sort((a, b) => b.addedAt - a.addedAt)
-    } else {
-      rows = await newest(
-        medium
-          ? table().withIndex('by_medium', (q) =>
-              q.eq('onShow', true).eq('medium', medium),
-            )
-          : table().withIndex('by_on_show', (q) => q.eq('onShow', true)),
+    let matching
+    if (only && medium) {
+      matching = artworks.withIndex('by_medium_and_availability', (q) =>
+        q
+          .eq('onShow', true)
+          .eq('medium', medium)
+          .gte('availability', from)
+          .lte('availability', to),
       )
+    } else if (only) {
+      matching = artworks.withIndex('by_availability', (q) =>
+        q.eq('onShow', true).gte('availability', from).lte('availability', to),
+      )
+    } else if (medium) {
+      matching = artworks.withIndex('by_medium', (q) =>
+        q.eq('onShow', true).eq('medium', medium),
+      )
+    } else {
+      matching = artworks.withIndex('by_on_show', (q) => q.eq('onShow', true))
     }
-    return {
-      artworks: await toCards(ctx, rows.slice(0, limit)),
-      hasMore: rows.length > limit && limit < MAX_PAGE,
-    }
+    const found = await matching
+      .order('desc')
+      .paginate(atMost(200, paginationOpts))
+    return { ...found, page: await toCards(ctx, found.page) }
   },
 })
-
-type ArtworkQuery = Query<NamedTableInfo<DataModel, 'artworks'>>
 
 export const bySlug = query({
   args: { slug: v.string() },
@@ -84,7 +71,7 @@ export const bySlug = query({
     const card = await toCard(ctx, artwork)
     if (!card) return null
 
-    const artist = await ctx.db.get(artwork.artistId)
+    const artist = await ctx.db.get('artists', artwork.artistId)
     const others = await ctx.db
       .query('artworks')
       .withIndex('by_artist_on_show', (q) =>

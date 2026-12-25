@@ -109,7 +109,7 @@ export const mine = internalQuery({
   }),
   handler: async (ctx) => {
     const { _id, name, userId, stripeAccountId } = await requireArtist(ctx)
-    const user = userId && (await ctx.db.get(userId))
+    const user = userId && (await ctx.db.get('users', userId))
     return { id: _id, name, email: user?.email, stripeAccountId }
   },
 })
@@ -122,7 +122,7 @@ export const save = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, { artistId, ...details }) => {
-    await ctx.db.patch(artistId, details)
+    await ctx.db.patch('artists', artistId, details)
     return null
   },
 })

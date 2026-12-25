@@ -27,7 +27,7 @@ export const saveDetails = mutation({
     }
 
     const patron = await patronOf(ctx, user._id)
-    if (patron) await ctx.db.patch(patron._id, details)
+    if (patron) await ctx.db.patch('patrons', patron._id, details)
     else await ctx.db.insert('patrons', { ...details, userId: user._id })
     return null
   },
@@ -57,7 +57,7 @@ export const mine = query({
       orders
         .filter(({ status }) => status !== 'expired' && status !== 'cancelled')
         .map(async (order) => {
-          const artwork = await ctx.db.get(order.artworkId)
+          const artwork = await ctx.db.get('artworks', order.artworkId)
           return {
             id: order._id,
             status: order.status,

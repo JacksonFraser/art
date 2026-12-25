@@ -1,4 +1,5 @@
-@import 'tailwindcss';
+/* Only src has classes. Tailwind would also read the agent skills as if they did. */
+@import 'tailwindcss' source('.');
 @import '@fontsource-variable/geist';
 
 /* Black, white and one grey. The artworks bring the colour. */

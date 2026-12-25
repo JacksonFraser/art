@@ -1,7 +1,7 @@
 import { registerGoogleOauth } from '@convex-dev/auth/components/google/test'
 import { registerCore, sessionIdentity } from '@convex-dev/auth/test'
 import { convexTest } from 'convex-test'
-import { components, internal } from '../convex/_generated/api'
+import { api, components, internal } from '../convex/_generated/api'
 import schema from '../convex/schema'
 
 const modules = import.meta.glob('../convex/**/*.{ts,js}')
@@ -47,4 +47,20 @@ export async function signIn(t: Gallery, email: string, emailVerified = true) {
     },
   )
   return t.withIdentity(sessionIdentity(tokens))
+}
+
+export type Person = Awaited<ReturnType<typeof signIn>>
+
+/** Sign in and take the patrons' side. */
+export async function patron(t: Gallery, email = 'sam@example.com') {
+  const person = await signIn(t, email)
+  await person.mutation(api.collection.saveDetails, { name: 'Sam Buyer', email })
+  return person
+}
+
+/** Sign in and take the artists' side. */
+export async function artist(t: Gallery, email: string, name: string) {
+  const person = await signIn(t, email)
+  await person.mutation(api.studio.saveProfile, { name, bio: 'Paints.' })
+  return person
 }

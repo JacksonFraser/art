@@ -52,8 +52,8 @@ function Root() {
             <Link to="/artists" className={navLink}>
               Artists
             </Link>
-            <Link to="/studio" className={navLink}>
-              Studio
+            <Link to="/account" className={navLink}>
+              Account
             </Link>
           </nav>
         </header>

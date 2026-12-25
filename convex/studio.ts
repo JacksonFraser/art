@@ -6,9 +6,8 @@ import { mutation, query } from './_generated/server'
 import {
   artistOf,
   currentUser,
-  isAdmin,
   requireArtist,
-  requireUser,
+  requireSeller,
 } from './access'
 import { MAX_ARTWORKS, artworksBy, freeSlug, syncVisibility } from './model'
 import { availability, medium } from './schema'
@@ -19,7 +18,7 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 /** No SVG: a picture from a stranger must not be able to carry a script. */
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
-const profileFields = {
+export const profileFields = {
   name: v.string(),
   location: v.optional(v.string()),
   bio: v.string(),
@@ -41,42 +40,12 @@ const workFields = {
 const workValidator = v.object(workFields)
 type Work = Infer<typeof workValidator>
 
-/** Who is signed in, and what they may open. */
-export const me = query({
-  args: {},
-  returns: v.union(
-    v.null(),
-    v.object({
-      isAdmin: v.boolean(),
-      artist: v.union(
-        v.null(),
-        v.object({ ...profileFields, slug: v.string(), hidden: v.boolean() }),
-      ),
-    }),
-  ),
-  handler: async (ctx) => {
-    const user = await currentUser(ctx)
-    if (!user) return null
-    const artist = await artistOf(ctx, user._id)
-    return {
-      isAdmin: isAdmin(user),
-      artist: artist && {
-        name: artist.name,
-        location: artist.location,
-        bio: artist.bio,
-        slug: artist.slug,
-        hidden: artist.hidden,
-      },
-    }
-  },
-})
-
 /** Create the artist page on the first save, and change it after that. */
 export const saveProfile = mutation({
   args: profileFields,
   returns: v.null(),
   handler: async (ctx, args) => {
-    const user = await requireUser(ctx)
+    const user = await requireSeller(ctx)
     const profile = {
       name: text('Your name', args.name, 80),
       location: args.location?.trim()
@@ -297,7 +266,8 @@ async function checkImage(
   }
 }
 
-function text(what: string, value: string, longest: number) {
+/** Trim what someone typed, and say what is wrong with it if it won't do. */
+export function text(what: string, value: string, longest: number) {
   const trimmed = value.trim()
   if (!trimmed) throw new ConvexError(`${what} can’t be empty.`)
   if (trimmed.length > longest) {

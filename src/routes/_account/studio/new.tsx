@@ -5,7 +5,7 @@ import { preparePicture } from '#/lib/picture'
 import { PictureError } from '#/lib/submit'
 import { api } from '#convex/_generated/api'
 
-export const Route = createFileRoute('/studio/new')({ component: NewWork })
+export const Route = createFileRoute('/_account/studio/new')({ component: NewWork })
 
 function NewWork() {
   const startUpload = useMutation(api.studio.startUpload)

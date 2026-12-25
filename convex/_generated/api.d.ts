@@ -9,9 +9,11 @@
  */
 
 import type * as access from "../access.js";
+import type * as account from "../account.js";
 import type * as artists from "../artists.js";
 import type * as artworks from "../artworks.js";
 import type * as auth from "../auth.js";
+import type * as collection from "../collection.js";
 import type * as model from "../model.js";
 import type * as moderation from "../moderation.js";
 import type * as orders from "../orders.js";
@@ -28,9 +30,11 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   access: typeof access;
+  account: typeof account;
   artists: typeof artists;
   artworks: typeof artworks;
   auth: typeof auth;
+  collection: typeof collection;
   model: typeof model;
   moderation: typeof moderation;
   orders: typeof orders;

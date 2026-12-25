@@ -1,23 +1,46 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
+import { AccountPage } from '#/components/account/AccountPage'
+import { Opening } from '#/components/account/Opening'
+import { GoogleButton } from '#/components/account/SignIn'
+import { useMe } from '#/components/account/useMe'
 import { ConfirmButton } from '#/components/ConfirmButton'
 import { Problem } from '#/components/Field'
-import { onSale } from '#/lib/gallery'
+import { onSale, pageTitle } from '#/lib/gallery'
 import { useSubmit } from '#/lib/submit'
 import { api } from '#convex/_generated/api'
 
 type Artist = FunctionReturnType<typeof api.moderation.everyone>[number]
 
-export const Route = createFileRoute('/studio/manage')({ component: Manage })
+export const Route = createFileRoute('/_account/manage')({
+  head: () => ({ meta: [{ title: pageTitle('Manage the gallery') }] }),
+  component: Manage,
+})
 
+/** Open to the gallery's own addresses, whichever side they're on. */
 function Manage() {
-  const me = useQuery(api.studio.me)
-  const artists = useQuery(
-    api.moderation.everyone,
-    me?.isAdmin ? {} : 'skip',
+  const me = useMe()
+  if (me === undefined) return <Opening />
+  if (me === null) {
+    return (
+      <main className="page pt-10 sm:pt-16">
+        <h1 className="mb-10 text-4xl leading-none sm:text-6xl">
+          Manage the gallery
+        </h1>
+        <GoogleButton returnTo="/manage" />
+      </main>
+    )
+  }
+  return (
+    <AccountPage me={me}>
+      {me.isAdmin ? <Artists /> : <p>Only the gallery can open this page.</p>}
+    </AccountPage>
   )
-  if (me && !me.isAdmin) return <p>Only the gallery can open this page.</p>
+}
+
+function Artists() {
+  const artists = useQuery(api.moderation.everyone)
   if (!artists) return null
 
   return (

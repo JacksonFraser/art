@@ -2,19 +2,20 @@ import { ConvexError } from 'convex/values'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import { sampleArtworks } from '../convex/samples'
-import { find, seeded } from './helpers'
-import type { Gallery } from './helpers'
+import { find, patron, seeded } from './helpers'
+import type { Gallery, Person } from './helpers'
 
 const holdRunsOut = (t: Gallery) =>
   t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(30 * 60 * 1000))
 
 const RIDGE = 'ridge-at-ten-past-five'
-const buy = (t: Gallery, slug = RIDGE) =>
-  t.mutation(api.orders.start, {
-    slug,
-    buyerName: 'Sam Buyer',
-    buyerEmail: 'sam@example.com',
-  })
+const buy = (who: Person, slug = RIDGE) =>
+  who.mutation(api.orders.start, { slug })
+
+async function withPatron() {
+  const t = await seeded()
+  return { t, sam: await patron(t) }
+}
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -70,86 +71,66 @@ test('an artwork page offers other work by the same artist', async () => {
 })
 
 test('nobody can start an order until buying is open', async () => {
-  const t = await seeded()
+  const { t, sam } = await withPatron()
   vi.stubEnv('BUYING', '')
   expect(await t.query(api.orders.buyingIsOpen)).toBe(false)
-  await expect(buy(t)).rejects.toThrow('open yet')
+  await expect(buy(sam)).rejects.toThrow('open yet')
   expect((await find(t, RIDGE)).availability).toBe('available')
 })
 
-test('only one buyer can hold an artwork', async () => {
-  const t = await seeded()
-  await buy(t)
-  await expect(buy(t)).rejects.toThrow('got there first')
+test('only one patron can hold an artwork', async () => {
+  const { t, sam } = await withPatron()
+  const kim = await patron(t, 'kim@example.com')
+  await buy(sam)
+  await expect(buy(kim)).rejects.toThrow('got there first')
 })
 
 test('work that is not for sale cannot be bought', async () => {
-  const t = await seeded()
-  await expect(buy(t, 'burning-off')).rejects.toThrow(ConvexError)
-})
-
-test('a buyer has to give a name and a working email address', async () => {
-  const t = await seeded()
-  const order = { slug: RIDGE, buyerName: 'Sam', buyerEmail: 'sam@' }
-  await expect(t.mutation(api.orders.start, order)).rejects.toThrow('email')
-  await expect(
-    t.mutation(api.orders.start, {
-      ...order,
-      buyerName: ' ',
-      buyerEmail: 'sam@example.com',
-    }),
-  ).rejects.toThrow('name')
+  const { sam } = await withPatron()
+  await expect(buy(sam, 'burning-off')).rejects.toThrow(ConvexError)
 })
 
 test('an unpaid hold runs out and the artwork goes back on sale', async () => {
-  const t = await seeded()
-  const orderId = await buy(t)
+  const { t, sam } = await withPatron()
+  const orderId = await buy(sam)
   expect((await find(t, RIDGE)).availability).toBe('reserved')
   await holdRunsOut(t)
   expect((await find(t, RIDGE)).availability).toBe('available')
-  expect((await t.query(api.orders.get, { orderId }))!.status).toBe('expired')
+  expect((await sam.query(api.orders.get, { orderId }))!.status).toBe('expired')
 })
 
 test('a cancelled order frees the artwork, and its timer leaves the next buyer alone', async () => {
-  const t = await seeded()
-  const orderId = await buy(t)
-  await t.mutation(api.orders.cancel, { orderId })
+  const { t, sam } = await withPatron()
+  const orderId = await buy(sam)
+  await sam.mutation(api.orders.cancel, { orderId })
   expect((await find(t, RIDGE)).availability).toBe('available')
 
-  const next = await buy(t)
+  const next = await buy(sam)
   await t.mutation(internal.orders.releaseHold, { orderId })
   expect((await find(t, RIDGE)).availability).toBe('reserved')
-  expect((await t.query(api.orders.get, { orderId: next }))!.status).toBe(
+  expect((await sam.query(api.orders.get, { orderId: next }))!.status).toBe(
     'awaitingPayment',
   )
 })
 
 test('paying marks it sold for good, however often it is confirmed', async () => {
-  const t = await seeded()
-  const orderId = await buy(t)
+  const { t, sam } = await withPatron()
+  const orderId = await buy(sam)
   const paid = { orderId, paymentReference: 'pay_1' }
   expect(await t.mutation(internal.orders.markPaid, paid)).toBe('paid')
   expect(await t.mutation(internal.orders.markPaid, paid)).toBe('paid')
-  await t.mutation(api.orders.cancel, { orderId })
+  await sam.mutation(api.orders.cancel, { orderId })
   await holdRunsOut(t)
   expect((await find(t, RIDGE)).availability).toBe('sold')
 })
 
 test('a late payment is flagged for refund when someone else has the artwork', async () => {
-  const t = await seeded()
-  const late = await buy(t)
+  const { t, sam } = await withPatron()
+  const late = await buy(sam)
   await holdRunsOut(t)
-  const second = await buy(t)
+  const second = await buy(sam)
   const pay = (orderId: typeof late, paymentReference: string) =>
     t.mutation(internal.orders.markPaid, { orderId, paymentReference })
   expect(await pay(late, 'pay_late')).toBe('refundDue')
   expect(await pay(second, 'pay_second')).toBe('paid')
-})
-
-test('an order never shows who the buyer is', async () => {
-  const t = await seeded()
-  const orderId = await buy(t)
-  const order = await t.query(api.orders.get, { orderId })
-  expect(JSON.stringify(order)).not.toMatch(/sam/i)
-  expect(await t.query(api.orders.get, { orderId: 'nonsense' })).toBeNull()
 })

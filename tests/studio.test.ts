@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { empty, find, seeded, signIn } from './helpers'
+import { artist as join, empty, find, seeded, signIn } from './helpers'
 import type { Gallery } from './helpers'
 
 const work = {
@@ -26,12 +26,6 @@ const image = (storageId: Id<'_storage'>) => ({
   width: 1200,
   height: 900,
 })
-
-async function join(t: Gallery, email: string, name: string) {
-  const artist = await signIn(t, email)
-  await artist.mutation(api.studio.saveProfile, { name, bio: 'Paints.' })
-  return artist
-}
 
 async function withWork() {
   const t = empty()
@@ -62,7 +56,7 @@ test('anyone can join, add work and see it on show', async () => {
 
 test('nothing in the studio works without signing in', async () => {
   const { t, id } = await withWork()
-  expect(await t.query(api.studio.me)).toBeNull()
+  expect(await t.query(api.account.me)).toBeNull()
   expect(await t.query(api.studio.myWork)).toEqual([])
   for (const attempt of [
     t.mutation(api.studio.saveProfile, { name: 'X', bio: 'X' }),
@@ -93,7 +87,7 @@ test('artists cannot touch each other’s work', async () => {
 test('two artists with one name get their own pages', async () => {
   const { t } = await withWork()
   const other = await join(t, 'mia2@example.com', 'Mia Okoro')
-  expect((await other.query(api.studio.me))!.artist!.slug).toBe('mia-okoro-2')
+  expect((await other.query(api.account.me))!.artist!.slug).toBe('mia-okoro-2')
 })
 
 test('a draft shows to its artist and to nobody else', async () => {
@@ -169,7 +163,7 @@ test('only the gallery’s own verified addresses get the controls', async () =>
     ).rejects.toThrow()
   }
   const boss = await signIn(t, 'boss@example.com')
-  expect((await boss.query(api.studio.me))!.isAdmin).toBe(true)
+  expect((await boss.query(api.account.me))!.isAdmin).toBe(true)
   expect((await boss.query(api.moderation.everyone))[0].email).toBe(
     'mia@example.com',
   )

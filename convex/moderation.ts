@@ -7,7 +7,7 @@ import { deleteWork } from './studio'
 
 /** What the gallery can do to anyone's page or work. */
 
-/** Everyone who has joined, newest first, with all of their work. */
+/** Every artist who has joined, newest first, with all of their work. */
 export const everyone = query({
   args: {},
   returns: v.array(

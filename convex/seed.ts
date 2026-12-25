@@ -69,11 +69,13 @@ export const insert = internalMutation({
     const newest = Date.now()
     for (const [i, sample] of sampleArtworks.entries()) {
       const { artist, priceDollars, sold, alt, draw: _, ...details } = sample
+      const image = images[i]
+      if (!image) throw new Error(`No picture for “${sample.title}”`)
       await ctx.db.insert('artworks', {
         ...details,
         artistId: artistIds.get(artist)!,
         slug: slugify(sample.title),
-        image: { ...images[i], alt },
+        image: { ...image, alt },
         published: true,
         hidden: false,
         onShow: true,
